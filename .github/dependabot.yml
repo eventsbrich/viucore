@@ -1,0 +1,13 @@
+# Hält die GitHub Actions aktuell (auf Commit festgelegt, Dependabot aktualisiert SHA und Versionskommentar).
+# Sicherheitsupdates für npm-Pakete kommen zusätzlich automatisch („Dependabot security updates“).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: 'Actions'
