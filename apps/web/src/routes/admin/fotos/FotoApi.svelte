@@ -1,4 +1,5 @@
 <script lang="ts">
+	import GeraeteAnmeldung from '#lib/admin/GeraeteAnmeldung.svelte';
 	import { t as tr } from '#lib/i18n.svelte.ts';
 	// OneDrive / Google Fotos über die offizielle Schnittstelle: Client-ID, Anmeldung per Code, Auswahl der Bilder
 	import { deserialize } from '$app/forms';
@@ -28,7 +29,7 @@
 	let msg = $state('');
 	let err = $state('');
 	let busy = $state(false);
-	let login = $state<{ code: string; url: string } | null>(null);
+	let login = $state<{ code: string; url: string; info?: string; fehler?: boolean; ok?: boolean } | null>(null);
 	let picking = $state<{ url: string; qr: string } | null>(null);
 	let live = $state<PickStatus | null>(null);
 	let browse = $state<{ pfad: string; ordner: { name: string; pfad: string; n: number }[]; alben: { id: string; name: string; n: number }[]; bilder: number } | null>(null);
@@ -72,13 +73,16 @@
 		clearInterval(timer);
 		timer = setInterval(async () => {
 			const p = await act<{ result: string }>('apiPoll', a);
-			if (!p || p.result === 'warten') return;
+			if (!p || p.result === 'warten' || !login) return;
 			clearInterval(timer);
-			login = null;
 			if (p.result === 'ok') {
+				login.ok = true;
 				msg = tr('Verbunden.');
 				await invalidateAll();
-			} else err = p.result;
+			} else {
+				login.fehler = true;
+				login.info = p.result;
+			}
 		}, 5000);
 	}
 	async function off() {
@@ -165,11 +169,20 @@
 			{/if}
 		</div>
 		{#if login}
-			<div class="rounded-xl bg-glow/10 p-3 text-sm">
-				{tr('Auf')} <a class="font-semibold text-glow underline" href={login.url} target="_blank" rel="noreferrer">{login.url}</a> {tr('diesen Code eingeben und mit deinem Konto bestätigen:')}
-				<div class="mt-2 font-mono text-2xl font-semibold tracking-widest">{login.code}</div>
-				<p class="mt-1 text-xs text-muted">{tr('ViuCore wartet und prüft alle 5 Sekunden …')}</p>
-			</div>
+			<GeraeteAnmeldung
+				anbieter={NAME}
+				url={login.url}
+				code={login.code}
+				info={login.info ?? ''}
+				fehler={!!login.fehler}
+				ok={!!login.ok}
+				okText={tr('{p0} ist verbunden.', { p0: a === 'onedrive' ? 'OneDrive' : 'Google Fotos' })}
+				onschliessen={() => {
+					clearInterval(timer);
+					login = null;
+				}}
+				onneu={connect}
+			/>
 		{/if}
 
 		{#if connected && a === 'onedrive'}

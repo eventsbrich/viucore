@@ -3,6 +3,7 @@
 	// Sicherung in die Cloud: Synology, OneDrive, Google Drive – mit Anmeldung per Gerätecode und optionaler Verschlüsselung
 	import { applyAction, deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
+	import GeraeteAnmeldung from '#lib/admin/GeraeteAnmeldung.svelte';
 	import { PANEL, BTN, BTN_PRIMARY, BTN_DANGER, FIELD, HINT } from '#lib/admin/ui.ts';
 
 	type Cfg = { keep: number; synology: { on: boolean; url: string; user: string; path: string }; onedrive: { on: boolean; clientId: string; mandant?: string }; google: { on: boolean; clientId: string } };
@@ -17,7 +18,7 @@
 	});
 	let busy = $state(false);
 	let msg = $state<{ ok?: string; error?: string } | null>(null);
-	let login = $state<{ z: 'onedrive' | 'google'; code: string; url: string; info: string } | null>(null);
+	let login = $state<{ z: 'onedrive' | 'google'; code: string; url: string; info: string; fehler?: boolean; ok?: boolean } | null>(null);
 
 	async function post(action: string, payload: unknown) {
 		busy = true;
@@ -43,14 +44,16 @@
 		if (d.error) return;
 		login = { z, code: String(d.code), url: String(d.url), info: tr('Warte auf Bestätigung …') };
 		const tick = async () => {
-			if (!login || login.z !== z) return;
+			if (!login || login.z !== z || login.ok || login.fehler) return;
 			const p = await post('cloudPoll', z);
+			if (!login || login.z !== z) return; // inzwischen abgebrochen
 			if (p.result === 'ok') {
-				login = null;
+				login.ok = true;
 				msg = { ok: tr('{p0} ist verbunden.', { p0: z === 'onedrive' ? 'OneDrive' : 'Google Drive' }) };
 				await invalidateAll();
 			} else if (p.result === 'warten') setTimeout(tick, 5000);
-			else if (login) {
+			else {
+				login.fehler = true;
 				login.info = String(p.result ?? p.error ?? tr('Fehler'));
 			}
 		};
@@ -147,11 +150,18 @@
 	</div>
 
 	{#if login}
-		<div class="grid gap-2 rounded-2xl border border-glow/40 bg-glow/5 p-4" role="status">
-			<p class="text-sm">{tr('Öffne')} <a class="font-semibold text-glow underline" href={login.url} target="_blank" rel="noopener">{login.url}</a> {tr('(am PC oder Handy) und gib diesen Code ein:')}</p>
-			<p class="font-mono text-3xl font-semibold tracking-[6px]">{login.code}</p>
-			<p class={HINT}>{login.info}</p>
-		</div>
+		{@const z = login.z}
+		<GeraeteAnmeldung
+			anbieter={z === 'onedrive' ? 'Microsoft' : 'Google'}
+			url={login.url}
+			code={login.code}
+			info={login.info}
+			fehler={!!login.fehler}
+			ok={!!login.ok}
+			okText={tr('{p0} ist verbunden.', { p0: z === 'onedrive' ? 'OneDrive' : 'Google Drive' })}
+			onschliessen={() => (login = null)}
+			onneu={() => connect(z)}
+		/>
 	{/if}
 
 	<div class="flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
