@@ -1,0 +1,107 @@
+# Freigabe einer neuen ViuCore-Version: auf GitHub ein Release veröffentlichen (Tag z. B. v0.3.0, Text = Änderungen).
+# Baut das Docker-Image für Raspberry Pi (arm64) und PC/NAS (amd64) inkl. neuester Tablet-App und legt es in
+# ghcr.io ab. Installationen sehen die neue Version samt Änderungsliste unter Verwaltung → Updates.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Vorhandener Release-Tag, z. B. v0.3.0'
+        required: true
+
+permissions:
+  contents: write # SBOM an das Release hängen
+  packages: write
+  actions: read
+  id-token: write # nur für die optionale Signatur (cosign, Variable SIGNIEREN=ja)
+
+concurrency: release
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/viucore
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Version und Änderungen
+        id: v
+        run: |
+          V="${TAG#v}"
+          echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || { echo "::error::Tag $TAG ist keine Version wie v1.2.3"; exit 1; }
+          PRE=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease)
+          # Die letzten 30 Freigaben als Änderungsliste ins Image (Label) – Installationen brauchen so kein GitHub-Konto
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
+            | jq -c '[.[] | select(.draft | not) | {version: (.tag_name | ltrimstr("v")), name: (.name // ""), date: (.published_at // .created_at), notes: (.body // ""), pre: .prerelease}]' > releases.json
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "releases=$(base64 -w0 releases.json)" >> "$GITHUB_OUTPUT"
+          IMG=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')
+          if [ "$PRE" = "true" ]; then TAGS="$IMG:$V,$IMG:beta"; else TAGS="$IMG:$V,$IMG:latest,$IMG:beta"; fi
+          echo "tags=$TAGS" >> "$GITHUB_OUTPUT"
+          echo "Version $V (Vorabversion: $PRE) → $TAGS"; jq -r '.[] | .version' releases.json | head -5
+
+      - name: Tablet-App holen (neuester erfolgreicher Build)
+        run: |
+          RUN=$(gh run list -R "$GITHUB_REPOSITORY" -w android.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+          if [ -n "$RUN" ]; then gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n viucore-display -D apps/web/app-dist && cat apps/web/app-dist/version.json
+          else echo "::warning::Keine Tablet-App gefunden – Image ohne APK"; fi
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: docker/build-push-action@v6
+        id: bau
+        with:
+          context: .
+          platforms: linux/arm64,linux/amd64
+          push: true
+          pull: true
+          provenance: false
+          build-args: VIUCORE_VERSION=${{ steps.v.outputs.version }}
+          tags: ${{ steps.v.outputs.tags }}
+          labels: |
+            org.opencontainers.image.title=ViuCore
+            org.opencontainers.image.version=${{ steps.v.outputs.version }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=LicenseRef-ViuCore-EULA
+            viucore.releases=${{ steps.v.outputs.releases }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # M6: Stückliste (SBOM, CycloneDX) des fertigen Images – hängt am Release
+      - name: SBOM erzeugen
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.bau.outputs.digest }}
+          format: cyclonedx-json
+          output-file: viucore-${{ steps.v.outputs.version }}-sbom.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: SBOM und Digest ans Release
+        run: |
+          echo "${{ steps.bau.outputs.digest }}" > viucore-${{ steps.v.outputs.version }}-digest.txt
+          gh release upload "$TAG" "viucore-${{ steps.v.outputs.version }}-sbom.cdx.json" "viucore-${{ steps.v.outputs.version }}-digest.txt" -R "$GITHUB_REPOSITORY" --clobber
+
+      # M6: Signatur ohne eigenen Schlüssel (Sigstore, GitHub-Identität). Erst einschalten, wenn gewollt:
+      # Die Signatur landet im öffentlichen Sigstore-Transparenzlog (mit Repository-Name und Digest).
+      # Einschalten: Repository → Settings → Variables → SIGNIEREN = ja
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: vars.SIGNIEREN == 'ja'
+      - name: Image signieren
+        if: vars.SIGNIEREN == 'ja'
+        run: |
+          IMG=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')
+          cosign sign --yes "$IMG@${{ steps.bau.outputs.digest }}"

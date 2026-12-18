@@ -1,0 +1,41 @@
+# Dev-/Test-Instanz neben der echten ViuCore – auf dem Pi in ~/viucore-dev, erreichbar unter http://<pi>:8090
+# Arbeitet mit einer KOPIE der echten Daten am echten Home Assistant. Mit VIUCORE_INSTANZ=dev laufen
+# keine Zeitpläne, keine Akku-Schonung, keine HA-Sensoren, keine E-Mails, keine Cloud-Sicherung und keine
+# Update-Prüfung; Anmelde-Cookies heißen anders. Was man im Browser bedient, schaltet aber echt.
+# Kein Update-Helfer, kein WireGuard (Port 51820 gehört der echten Instanz).
+#   Einspielen vom PC aus:  scripts/deploy.sh dev            (frische Datenkopie: scripts/deploy.sh dev --daten)
+name: viucore-dev
+services:
+  viucore-dev:
+    build:
+      context: .
+      args:
+        VIUCORE_VERSION: ${VIUCORE_VERSION:-}
+    image: viucore-dev:latest
+    container_name: viucore-dev
+    restart: unless-stopped
+    ports:
+      - '8090:8080'
+      - '8453:8443'
+    # gleiche Härtung wie die echte Instanz (ohne WireGuard-Rechte)
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./data:/data
+      - /proc:/host/proc:ro
+    environment:
+      TZ: Europe/Berlin
+      VIUCORE_INSTANZ: dev
+      # HTTPS ist von außen unter 8453 erreichbar (8443 gehört der echten Instanz)
+      VIUCORE_HTTPS_EXTERN_PORT: 8453

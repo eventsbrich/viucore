@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ViuCore einrichten</title>
+<style>
+	:root { --ink: #f6f7f9; --muted: #a9b3c5; --glow: #c1b6ff; --mint: #a8f0d6; }
+	* { box-sizing: border-box; }
+	html, body { margin: 0; height: 100%; }
+	body {
+		font-family: system-ui, sans-serif; color: var(--ink);
+		background: radial-gradient(ellipse at top, #241f4a, #0b0e14 70%) #0b0e14;
+		display: grid; place-items: center; grid-template-columns: minmax(0, 1fr); padding: 24px 18px; -webkit-user-select: none; user-select: none;
+	}
+	main { width: 100%; max-width: 560px; min-width: 0; text-align: center; justify-self: center; }
+	/* Handy: Eingabe und Knopf untereinander */
+	@media (max-width: 480px) { form { flex-direction: column; } h1 { font-size: 28px; } button { width: 100%; } }
+	.brand { font-size: 13px; font-weight: 700; letter-spacing: 4px; color: var(--glow); }
+	h1 { margin: 10px 0 6px; font-size: 32px; font-weight: 600; }
+	p { color: var(--muted); font-size: 17px; line-height: 1.45; margin: 8px 0; }
+	#list { display: grid; gap: 10px; margin: 24px 0; }
+	.server { font: 600 20px ui-monospace, monospace; padding: 18px; border-radius: 18px; border: 1.5px solid var(--glow);
+		background: rgba(193, 182, 255, .12); color: var(--ink); }
+	.status { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 28px; }
+	.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--glow); animation: blink 1.4s ease-in-out infinite; }
+	@keyframes blink { 50% { opacity: .25; } }
+	form { display: flex; gap: 10px; margin-top: 18px; }
+	input { flex: 1; min-width: 0; font-size: 18px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,.2);
+		background: rgba(255,255,255,.06); color: var(--ink); }
+	button { font-size: 17px; font-weight: 600; padding: 14px 20px; border-radius: 14px; border: 0; }
+	.primary { background: var(--glow); color: #0b0e14; }
+	.ghost { background: rgba(255,255,255,.1); color: var(--ink); margin-top: 14px; }
+	.err { color: #ffb4b4; }
+</style>
+</head>
+<body>
+<main>
+	<div class="brand">VIUCORE</div>
+	<h1 id="titel">Tablet einrichten</h1>
+	<p>Die App sucht deinen ViuCore-Server im WLAN.</p>
+	<div id="list"></div>
+	<p id="status" class="status"><span class="dot"></span> Suche im Netzwerk …</p>
+	<form id="manual">
+		<input id="addr" inputmode="url" autocomplete="off" placeholder="Adresse, z. B. 192.168.178.131:8080" aria-label="Adresse des ViuCore-Servers" />
+		<button class="primary">Verbinden</button>
+	</form>
+	<button id="again" class="ghost" hidden>Nochmal suchen</button>
+</main>
+<script>
+	const app = window.ViuCoreApp;
+	if (window.innerWidth < 600) document.getElementById('titel').textContent = 'ViuCore einrichten';
+	const list = document.getElementById('list');
+	const status = document.getElementById('status');
+	const again = document.getElementById('again');
+	let auto = null;
+
+	function setStatus(text, busy, err) {
+		status.innerHTML = (busy ? '<span class="dot"></span> ' : '') + text;
+		status.classList.toggle('err', !!err);
+	}
+	function connect(url) {
+		clearTimeout(auto);
+		setStatus('Verbinde mit ' + url + ' …', true);
+		app.connect(url);
+	}
+	function scan() {
+		list.innerHTML = '';
+		again.hidden = true;
+		setStatus('Suche im Netzwerk …', true);
+		app.scan();
+	}
+	window.onScan = (found) => {
+		again.hidden = false;
+		list.innerHTML = '';
+		for (const url of found) {
+			const b = document.createElement('button');
+			b.className = 'server';
+			b.textContent = url.replace('http://', '');
+			b.onclick = () => connect(url);
+			list.appendChild(b);
+		}
+		if (found.length === 1) {
+			setStatus('ViuCore gefunden – verbinde gleich …', true);
+			auto = setTimeout(() => connect(found[0]), 1500);
+		} else if (found.length > 1) setStatus('Mehrere gefunden – bitte antippen.');
+		else setStatus('Nichts gefunden. Adresse unten eingeben.', false, true);
+	};
+	window.onConnectFailed = () => setStatus('Dort antwortet kein ViuCore. Adresse prüfen.', false, true);
+	document.getElementById('manual').onsubmit = (e) => {
+		e.preventDefault();
+		const v = document.getElementById('addr').value.trim();
+		if (v) connect(v);
+	};
+	again.onclick = scan;
+	if (app) scan();
+	else setStatus('Diese Seite läuft nur in der ViuCore-App.', false, true);
+</script>
+</body>
+</html>

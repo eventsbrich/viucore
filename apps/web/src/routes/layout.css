@@ -1,0 +1,596 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+
+@theme {
+	--font-sans: 'Geist', system-ui, sans-serif;
+	--font-mono: 'Geist Mono', ui-monospace, monospace;
+	--color-ink: #f6f7f9;
+	--color-muted: #a9b3c5;
+	--color-night: #0b0e14;
+	--color-glow: #ffb878;
+	--color-mint: #8ff0c4;
+}
+
+html,
+body {
+	background: var(--color-night);
+	color: var(--color-ink);
+	font-family: var(--font-sans);
+	margin: 0;
+	height: 100%;
+}
+
+/* Design-Grundwerte – überschrieben durch Verwaltung → Design (Stil im <head>) */
+:root {
+	--wd-card-bg: rgba(12, 14, 34, 0.45);
+	--wd-card-border: rgba(255, 255, 255, 0.15);
+	--wd-radius: 1.5rem;
+	/* Farben für Widgets – im hellen Modus umgestellt */
+	--wd-fg: #f6f1ea;
+	--wd-icon: #e9e3f2;
+	--wd-rgb: 255, 255, 255;
+	--wd-shadow: rgba(0, 0, 0, 0.4);
+	--wd-bar-bg: rgba(10, 10, 24, 0.72);
+	--wx-sun: #ffc978;
+	--wx-moon: #e9e1c6;
+	--wx-rain: #a9c4ff;
+	--wx-snow: #dcebff;
+	--wx-bolt: #d3b4ff;
+	--wx-cloud: #d6deff;
+}
+
+/* Heller Modus für Seiten und Tablets (nicht für die Verwaltung): „Weiß“ wird zur Schriftfarbe, „Schwarz“ zu Hell */
+.wd-hell {
+	--color-white: #1d1a33;
+	--color-black: #ffffff;
+	--color-ink: #1d1a33;
+	--color-muted: #5d5878;
+	--wd-fg: #1d1a33;
+	--wd-icon: #3a3556;
+	--wd-rgb: 29, 26, 51;
+	--wd-shadow: rgba(255, 255, 255, 0);
+	--wd-bar-bg: rgba(255, 255, 255, 0.82);
+	--wx-sun: #e8961e;
+	--wx-moon: #8a7c4c;
+	--wx-rain: #3f6fd8;
+	--wx-snow: #5d8cc8;
+	--wx-bolt: #7d4fd0;
+	--wx-cloud: #6f7fa6;
+	--wd-card-bg: var(--wd-card-bg-hell, rgba(255, 255, 255, 0.7));
+	--wd-card-border: var(--wd-card-border-hell, rgba(29, 26, 51, 0.1));
+	color: var(--wd-fg);
+}
+/* ================= Material (3D) =================
+   --wd-d: Tiefe aus Verwaltung → Design (0 flach, 0.55 weich, 1 plastisch).
+   Licht fällt von oben: helle Oberkante, dunkle Unterkante, weicher Schlagschatten.
+   Bewusst ohne backdrop-filter (bremst das Fire-Tablet). */
+:root {
+	--wd-d: 1;
+	--wd-drop: rgba(0, 0, 0, 0.55);
+	--wd-hl: rgba(255, 255, 255, 0.11);
+	--wd-btn-top: rgba(255, 255, 255, 0.14);
+	--wd-btn-bot: rgba(255, 255, 255, 0.04);
+	--wd-well: rgba(0, 0, 0, 0.28);
+	--wd-orb-off: #2a2b45;
+}
+.wd-hell {
+	--wd-drop: rgba(48, 52, 110, 0.22);
+	--wd-hl: rgba(255, 255, 255, 0.95);
+	--wd-btn-top: #ffffff;
+	--wd-btn-bot: #e9ebf4;
+	--wd-well: rgba(29, 26, 51, 0.07);
+	--wd-orb-off: #e7e9f2;
+}
+.wd-card {
+	border-radius: var(--wd-radius);
+	border: 1px solid var(--wd-card-border);
+	background:
+		linear-gradient(180deg, rgba(255, 255, 255, calc(0.055 * var(--wd-d))), rgba(255, 255, 255, 0) 42%),
+		var(--wd-card-bg);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, calc(0.1 * var(--wd-d))),
+		inset 0 -1px 0 rgba(0, 0, 0, calc(0.22 * var(--wd-d))),
+		0 calc(22px * var(--wd-d)) calc(44px * var(--wd-d)) calc(-18px * var(--wd-d)) var(--wd-drop),
+		0 calc(4px * var(--wd-d)) calc(10px * var(--wd-d)) calc(-4px * var(--wd-d)) var(--wd-drop);
+}
+.wd-hell .wd-card {
+	box-shadow:
+		inset 0 1px 0 var(--wd-hl),
+		0 calc(20px * var(--wd-d)) calc(40px * var(--wd-d)) calc(-20px * var(--wd-d)) var(--wd-drop),
+		0 calc(3px * var(--wd-d)) calc(8px * var(--wd-d)) calc(-3px * var(--wd-d)) var(--wd-drop);
+}
+/* erhabener Knopf; aktiv mit --wd-c (Standard Akzentfarbe) */
+.wd-btn {
+	display: grid;
+	place-items: center;
+	border-radius: 16px;
+	color: var(--wd-fg);
+	border: 1px solid rgba(var(--wd-rgb), 0.1);
+	background: linear-gradient(180deg, var(--wd-btn-top), var(--wd-btn-bot));
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, calc(0.16 * var(--wd-d))),
+		inset 0 -2px 0 rgba(0, 0, 0, calc(0.18 * var(--wd-d))),
+		0 calc(7px * var(--wd-d)) calc(14px * var(--wd-d)) calc(-6px * var(--wd-d)) var(--wd-drop);
+	transition:
+		transform 0.12s ease,
+		box-shadow 0.15s ease,
+		background 0.25s ease,
+		color 0.25s ease;
+	-webkit-tap-highlight-color: transparent;
+}
+.wd-btn:active:not(:disabled) {
+	transform: translateY(1px) scale(0.97);
+	box-shadow:
+		inset 0 2px 6px rgba(0, 0, 0, calc(0.35 * var(--wd-d))),
+		0 1px 2px var(--wd-drop);
+}
+.wd-btn:disabled {
+	opacity: 0.4;
+}
+.wd-btn.is-on {
+	color: #1a1206;
+	border-color: transparent;
+	background: linear-gradient(180deg, color-mix(in srgb, var(--wd-c, var(--color-glow)), #fff 28%), var(--wd-c, var(--color-glow)));
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.5),
+		inset 0 -2px 0 rgba(0, 0, 0, 0.18),
+		0 calc(8px * var(--wd-d)) calc(22px * var(--wd-d)) calc(-6px * var(--wd-d)) color-mix(in srgb, var(--wd-c, var(--color-glow)) 70%, transparent);
+}
+/* eingelassene Mulde (Spuren, Balken, Anzeigen) */
+.wd-well {
+	background: var(--wd-well);
+	box-shadow:
+		inset 0 calc(2px * var(--wd-d)) calc(5px * var(--wd-d)) rgba(0, 0, 0, calc(0.38 * var(--wd-d))),
+		inset 0 -1px 0 rgba(255, 255, 255, calc(0.06 * var(--wd-d)));
+}
+.wd-hell .wd-well {
+	box-shadow:
+		inset 0 calc(2px * var(--wd-d)) calc(4px * var(--wd-d)) rgba(29, 26, 51, calc(0.14 * var(--wd-d))),
+		inset 0 -1px 0 #fff;
+}
+/* Kugel mit Glanzlicht; .is-on leuchtet in --wd-c */
+.wd-orb {
+	border-radius: 9999px;
+	background:
+		radial-gradient(circle at 34% 26%, rgba(255, 255, 255, calc(0.28 * var(--wd-d))), rgba(255, 255, 255, 0) 42%),
+		radial-gradient(circle at 50% 120%, rgba(0, 0, 0, calc(0.45 * var(--wd-d))), rgba(0, 0, 0, 0) 60%),
+		var(--wd-orb-off);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, calc(0.18 * var(--wd-d))),
+		0 calc(14px * var(--wd-d)) calc(26px * var(--wd-d)) calc(-8px * var(--wd-d)) var(--wd-drop);
+	transition:
+		background 0.5s ease,
+		box-shadow 0.5s ease,
+		transform 0.15s ease;
+}
+.wd-orb:active:not(:disabled) {
+	transform: scale(0.96);
+}
+.wd-orb.is-on {
+	background:
+		radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.95) 0 6%, rgba(255, 255, 255, 0) 38%),
+		radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--wd-c, var(--color-glow)), #fff 45%) 0%, var(--wd-c, var(--color-glow)) 58%, color-mix(in srgb, var(--wd-c, var(--color-glow)), #000 30%) 100%);
+	box-shadow:
+		inset 0 -6px 14px rgba(0, 0, 0, 0.18),
+		0 0 0 1px color-mix(in srgb, var(--wd-c, var(--color-glow)) 60%, transparent),
+		0 0 46px 4px color-mix(in srgb, var(--wd-c, var(--color-glow)) 55%, transparent),
+		0 calc(14px * var(--wd-d)) calc(26px * var(--wd-d)) calc(-8px * var(--wd-d)) var(--wd-drop);
+}
+/* Schieberegler: Mulde mit Füllung (--fill, --wd-c) und 3D-Knauf */
+.wd-range {
+	appearance: none;
+	-webkit-appearance: none;
+	height: 30px;
+	border-radius: 15px;
+	cursor: pointer;
+	background:
+		linear-gradient(90deg, var(--wd-c, var(--color-glow)) 0 var(--fill, 0%), transparent var(--fill, 0%)),
+		var(--wd-well);
+	box-shadow: inset 0 2px 5px rgba(0, 0, 0, calc(0.35 * var(--wd-d)));
+}
+.wd-range::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+	background: radial-gradient(circle at 40% 30%, #fff, #e6e8f0 60%, #c9ccd8);
+	box-shadow:
+		0 3px 8px rgba(0, 0, 0, 0.45),
+		inset 0 -2px 3px rgba(0, 0, 0, 0.12);
+}
+.wd-range::-moz-range-thumb {
+	width: 30px;
+	height: 30px;
+	border: none;
+	border-radius: 50%;
+	background: radial-gradient(circle at 40% 30%, #fff, #e6e8f0 60%, #c9ccd8);
+	box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+/* kleine Symbol-Plakette (Icon in Kachel) */
+.wd-chip {
+	display: grid;
+	place-items: center;
+	border-radius: 14px;
+	background: linear-gradient(180deg, rgba(var(--wd-rgb), 0.12), rgba(var(--wd-rgb), 0.05));
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, calc(0.12 * var(--wd-d))),
+		0 calc(4px * var(--wd-d)) calc(10px * var(--wd-d)) calc(-4px * var(--wd-d)) var(--wd-drop);
+}
+.wd-chip.is-on {
+	background: linear-gradient(180deg, color-mix(in srgb, var(--wd-c, var(--color-glow)), #fff 25%), var(--wd-c, var(--color-glow)));
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.45),
+		0 6px 18px -4px color-mix(in srgb, var(--wd-c, var(--color-glow)) 70%, transparent);
+}
+/* Text auf Karten: Beschriftung und Zustand */
+.wd-label {
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	color: var(--wd-fg);
+}
+.wd-sub {
+	color: rgba(var(--wd-rgb), 0.62);
+}
+.wd-eyebrow {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: rgba(var(--wd-rgb), 0.55);
+}
+
+/* Auswahlfelder (Dropdowns) – dunkles, modernes Aufklappmenü.
+   Chrome ab 135 (auch Fire-WebView 138): vollständig gestaltet über appearance: base-select,
+   ältere Browser: zumindest dunkle Einträge statt weiß auf weiß. */
+@layer base {
+	select:not([multiple]) {
+		/* Farben der Liste folgen dem Design der Verwaltung (hell/dunkel) – Standard dunkel (Tablets, Editor) */
+		color-scheme: var(--vc-select-scheme, dark);
+		cursor: pointer;
+		transition:
+			border-color 0.15s,
+			background-color 0.15s,
+			box-shadow 0.15s;
+	}
+	select:hover:not(:disabled) {
+		border-color: rgba(255, 255, 255, 0.3);
+	}
+	select:disabled {
+		cursor: not-allowed;
+		opacity: 0.6;
+	}
+	select option {
+		background-color: var(--vc-picker, #1d1c36);
+		color: var(--color-ink);
+	}
+
+	@supports (appearance: base-select) {
+		select:not([multiple]),
+		::picker(select) {
+			appearance: base-select;
+		}
+		select:not([multiple]) {
+			display: flex;
+			align-items: center;
+			gap: 0.5rem;
+			background-image: none;
+			padding-right: 0.75rem;
+		}
+		select::picker-icon {
+			content: '';
+			width: 1rem;
+			height: 1rem;
+			margin-left: auto;
+			background: currentColor;
+			opacity: 0.55;
+			mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+			transition: rotate 0.2s;
+		}
+		select:open::picker-icon {
+			rotate: 180deg;
+		}
+		select:open {
+			border-color: var(--color-glow);
+		}
+		::picker(select) {
+			margin-block: 6px;
+			padding: 6px;
+			max-height: min(22rem, 60vh);
+			overflow-y: auto;
+			border: 1px solid var(--vc-picker-line, rgba(255, 255, 255, 0.12));
+			border-radius: 14px;
+			background: var(--vc-picker, #1d1c36);
+			color: var(--color-ink);
+			box-shadow: var(--vc-picker-shadow, 0 18px 50px rgba(0, 0, 0, 0.55));
+			opacity: 0;
+			translate: 0 -4px;
+			transition:
+				opacity 0.15s,
+				translate 0.15s,
+				overlay 0.15s allow-discrete,
+				display 0.15s allow-discrete;
+		}
+		select:open::picker(select) {
+			opacity: 1;
+			translate: 0 0;
+		}
+		@starting-style {
+			select:open::picker(select) {
+				opacity: 0;
+				translate: 0 -4px;
+			}
+		}
+		select option {
+			display: flex;
+			align-items: center;
+			gap: 0.5rem;
+			padding: 0.55rem 0.75rem;
+			border-radius: 9px;
+			background: transparent;
+			font-size: 0.875rem;
+			cursor: pointer;
+		}
+		select option:hover,
+		select option:focus-visible {
+			background: var(--vc-picker-hover, rgba(255, 255, 255, 0.08));
+			outline: none;
+		}
+		select option:checked {
+			background: color-mix(in srgb, var(--color-glow) 16%, transparent);
+			color: var(--vc-picker-checked, #fff);
+			font-weight: 500;
+		}
+		select option::checkmark {
+			order: 1;
+			margin-left: auto;
+			color: var(--color-glow);
+		}
+		select option:disabled {
+			opacity: 0.4;
+			cursor: default;
+		}
+	}
+}
+
+/* Akzentschrift (helle Farben wie Mint, Türkis, Bernstein) – im hellen Modus abgedunkelt, damit sie lesbar bleibt */
+.wd-hell .wd-ink,
+.wd-hell .text-glow {
+	filter: brightness(0.6) saturate(1.5);
+}
+
+/* „Bewegung reduzieren“ (Betriebssystem): Schmuck-Animationen und Übergänge praktisch aus, Zustände bleiben sichtbar */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* ============================================================
+   ViuCore – Markenoberfläche für Verwaltung, Anmeldung, Einrichtung
+   (Brand Kit v1.0 · Concept 04). Tablet-/Seitenansichten behalten ihr eigenes Design.
+   Trick wie bei .wd-hell: Tailwind-Farben (white, ink, glow, red-100 …) werden umgedeutet,
+   so passen vorhandene Klassen wie bg-white/5 oder text-red-100 automatisch zu Hell und Dunkel.
+   ============================================================ */
+.vc-ui {
+	--vc-font-heading: 'Sora Variable', 'Sora', 'Inter Variable', Inter, system-ui, sans-serif;
+	--font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+	--vc-mint: #a8f0d6;
+	--vc-violet: #8b7dff;
+	--vc-lavender: #e8e4ff;
+	--vc-shadow: 0 6px 24px rgba(11, 14, 20, 0.05);
+	--vc-shadow-float: 0 16px 48px rgba(11, 14, 20, 0.12);
+	font-family: var(--font-sans);
+	color: var(--color-ink);
+}
+.vc-ui h1,
+.vc-ui h2,
+.vc-ui .vc-heading {
+	font-family: var(--vc-font-heading);
+	letter-spacing: -0.015em;
+}
+/* Dunkel (Core Ink) */
+.vc-ui.vc-dark,
+.vc-ui.vc-auto {
+	color-scheme: dark;
+	--vc-bg: #0b0e14;
+	--vc-side: #0f131c;
+	--vc-surface: #171c28;
+	--vc-line: #353c4c;
+	--color-white: #ffffff;
+	--color-black: #0b0e14;
+	--color-ink: #f6f7f9;
+	--color-muted: #a9b3c5;
+	--color-night: #0b0e14;
+	--color-glow: #c1b6ff;
+	--color-mint: #a8f0d6;
+	--vc-on-mint: #0b0e14;
+}
+/* Hell (Cloud) – Standard der Marke */
+.vc-ui.vc-light {
+	color-scheme: light;
+	--vc-select-scheme: light;
+	--vc-picker: #ffffff;
+	--vc-picker-line: #d8dce5;
+	--vc-picker-shadow: 0 18px 50px rgba(11, 14, 20, 0.14);
+	--vc-picker-hover: rgba(11, 14, 20, 0.06);
+	--vc-picker-checked: #0b0e14;
+	--vc-bg: #f6f7f9;
+	--vc-side: #ffffff;
+	--vc-surface: #ffffff;
+	--vc-line: #d8dce5;
+	--color-white: #0b0e14;
+	--color-black: #ffffff;
+	--color-ink: #0b0e14;
+	--color-muted: #536071;
+	--color-night: #ffffff;
+	--color-glow: #5744c7;
+	--color-mint: #087f59;
+	--vc-on-mint: #0b0e14;
+	--color-red-100: #b42338;
+	--color-red-200: #b42338;
+	--color-red-300: #b42338;
+	--color-amber-100: #8a5700;
+	--color-amber-200: #8a5700;
+	--color-amber-300: #8a5700;
+	--color-sky-200: #2456af;
+	--color-sky-300: #2456af;
+}
+@media (prefers-color-scheme: light) {
+	.vc-ui.vc-auto {
+		color-scheme: light;
+		--vc-select-scheme: light;
+		--vc-picker: #ffffff;
+		--vc-picker-line: #d8dce5;
+		--vc-picker-shadow: 0 18px 50px rgba(11, 14, 20, 0.14);
+		--vc-picker-hover: rgba(11, 14, 20, 0.06);
+		--vc-picker-checked: #0b0e14;
+		--vc-bg: #f6f7f9;
+		--vc-side: #ffffff;
+		--vc-surface: #ffffff;
+		--vc-line: #d8dce5;
+		--color-white: #0b0e14;
+		--color-black: #ffffff;
+		--color-ink: #0b0e14;
+		--color-muted: #536071;
+		--color-night: #ffffff;
+		--color-glow: #5744c7;
+		--color-mint: #087f59;
+		--color-red-100: #b42338;
+		--color-red-200: #b42338;
+		--color-red-300: #b42338;
+		--color-amber-100: #8a5700;
+		--color-amber-200: #8a5700;
+		--color-amber-300: #8a5700;
+		--color-sky-200: #2456af;
+		--color-sky-300: #2456af;
+	}
+}
+/* Seitenhintergrund (das Element selbst hat display:contents) */
+body:has(.vc-ui.vc-dark),
+body:has(.vc-ui.vc-auto) {
+	background: #0b0e14;
+}
+body:has(.vc-ui.vc-light) {
+	background: #f6f7f9;
+}
+@media (prefers-color-scheme: light) {
+	body:has(.vc-ui.vc-auto) {
+		background: #f6f7f9;
+	}
+}
+/* Logo-Varianten: Wortmarke dunkel auf hell, hell auf dunkel */
+.vc-ui .vc-logo-dark {
+	display: none;
+}
+.vc-ui.vc-dark .vc-logo-light,
+.vc-ui.vc-auto .vc-logo-light {
+	display: none;
+}
+.vc-ui.vc-dark .vc-logo-dark,
+.vc-ui.vc-auto .vc-logo-dark {
+	display: inline-block;
+}
+@media (prefers-color-scheme: light) {
+	.vc-ui.vc-auto .vc-logo-light {
+		display: inline-block;
+	}
+	.vc-ui.vc-auto .vc-logo-dark {
+		display: none;
+	}
+}
+/* Fokus sichtbar (WCAG) */
+.vc-ui :focus-visible {
+	outline: 2px solid var(--color-glow);
+	outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.vc-ui *,
+	.vc-ui *::before,
+	.vc-ui *::after {
+		transition-duration: 0.01ms !important;
+		animation-duration: 0.01ms !important;
+	}
+}
+
+/* Seiten-Karussell (Wischen): waagerechte Fingerbewegungen gehören der Seite, nicht dem Browser.
+   touch-action gilt nur bis zum nächsten Element mit overflow – deshalb für alle Elemente; eigene Werte (z. B. Regler mit touch-none) bleiben, da spezifischer. */
+.wd-wischen,
+.wd-wischen * {
+	touch-action: pan-y;
+}
+.wd-wischen [data-no-swipe],
+.wd-wischen [data-no-swipe] * {
+	touch-action: auto;
+}
+/* Tailwind-Klasse touch-none liegt in einer Ebene (@layer) und würde sonst überschrieben – z. B. 3D-Hausansicht */
+.wd-wischen .touch-none,
+.wd-wischen .touch-none * {
+	touch-action: none;
+}
+
+/* Scrollbalken im ViuCore-Stil: schmal, abgerundet, Verlauf Mint → Violett, Spur unsichtbar.
+   Sichtbar nur, solange gescrollt wird (Klasse vc-rollt, gesetzt in routes/+layout.svelte) oder die Maus
+   über dem Balken steht – sonst ausgeblendet; der Platz bleibt, damit nichts springt.
+   Chrome/Edge/WebView über ::-webkit-scrollbar, Firefox über scrollbar-color/-width. */
+/* nur Firefox: Chrome würde bei gesetztem scrollbar-color die Verlaufs-Gestaltung unten ignorieren */
+@supports not selector(::-webkit-scrollbar) {
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: transparent transparent;
+		transition: scrollbar-color 0.3s;
+	}
+	.vc-rollt {
+		scrollbar-color: color-mix(in srgb, var(--vc-violet, #8b7dff) 60%, transparent) transparent;
+	}
+}
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	border: 3px solid transparent;
+	border-radius: 999px;
+	background: transparent;
+}
+.vc-rollt::-webkit-scrollbar-thumb,
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+	background: linear-gradient(180deg, var(--vc-mint, #a8f0d6), var(--vc-violet, #8b7dff)) padding-box;
+}
+.vc-rollt::-webkit-scrollbar-thumb:horizontal,
+::-webkit-scrollbar-thumb:horizontal:hover,
+::-webkit-scrollbar-thumb:horizontal:active {
+	background: linear-gradient(90deg, var(--vc-mint, #a8f0d6), var(--vc-violet, #8b7dff)) padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+	border-width: 2px;
+}
+::-webkit-scrollbar-button {
+	display: none;
+}
+/* Spur des Seiten-Scrollbalkens zeigt den Seitenhintergrund – im hellen Design hell statt schwarz */
+html:has(.vc-ui.vc-light) {
+	background: #f6f7f9;
+}
+@media (prefers-color-scheme: light) {
+	html:has(.vc-ui.vc-auto) {
+		background: #f6f7f9;
+	}
+}
+
+/* Angehakte Kontrollkästchen/Optionsfelder immer gefüllt zeigen – Klassen wie bg-white/5 überschrieben sonst die
+   Füllfarbe, im hellen Design war das Häkchen dann weiß auf Weiß (unsichtbar) */
+input[type='checkbox']:checked,
+input[type='radio']:checked {
+	background-color: currentColor !important;
+	border-color: transparent;
+}

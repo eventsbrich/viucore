@@ -1,0 +1,30 @@
+# Läuft auf dem Hetzner-Server neben den Coolify-Diensten (Traefik aus Coolify, Netzwerk „coolify“).
+# Domain über STATS_DOMAIN, Passwort für die Auswertung über STATS_PASSWORT (beides in .env neben dieser Datei).
+services:
+  viucore-stats:
+    build: .
+    image: viucore-stats:latest
+    container_name: viucore-stats
+    restart: unless-stopped
+    environment:
+      STATS_PASSWORT: ${STATS_PASSWORT:?STATS_PASSWORT fehlt}
+    volumes:
+      - stats-data:/data
+    networks: [coolify]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.middlewares.viucore-stats-https.redirectscheme.scheme=https
+      - traefik.http.routers.viucore-stats-http.entryPoints=http
+      - traefik.http.routers.viucore-stats-http.rule=Host(`${STATS_DOMAIN:?STATS_DOMAIN fehlt}`)
+      - traefik.http.routers.viucore-stats-http.middlewares=viucore-stats-https
+      - traefik.http.routers.viucore-stats.entryPoints=https
+      - traefik.http.routers.viucore-stats.rule=Host(`${STATS_DOMAIN}`)
+      - traefik.http.routers.viucore-stats.tls=true
+      - traefik.http.routers.viucore-stats.tls.certresolver=letsencrypt
+      - traefik.http.services.viucore-stats.loadbalancer.server.port=3000
+volumes:
+  stats-data:
+networks:
+  coolify:
+    external: true

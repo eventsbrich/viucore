@@ -1,0 +1,175 @@
+# ViuCore starten:  docker compose up -d   →  http://<rechner>:8080
+# Updates: Verwaltung → Updates (der Helfer unten spielt sie per Klick ein) oder von Hand:
+#   docker compose pull && docker compose up -d
+services:
+  viucore:
+    image: ghcr.io/eventsbrich/viucore:latest
+    container_name: viucore
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      # HTTPS im Heimnetz (Verwaltung → HTTPS) – läuft erst, wenn dort eingeschaltet
+      - "8443:8443"
+      # Fernzugriff über WireGuard (Verwaltung → Fernzugriff); im Router UDP 51820 auf diesen Rechner weiterleiten
+      - "51820:51820/udp"
+    # Härtung (M4): ViuCore selbst läuft als Benutzer „node“ ohne Sonderrechte; die Rechte unten braucht nur der
+    # Start (Datenordner übergeben, Benutzer wechseln) und der WireGuard-Helfer (NET_ADMIN, NET_RAW).
+    # Schreibgeschütztes Dateisystem – geschrieben wird nur in /data und /tmp.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
+      - NET_ADMIN
+      - NET_RAW
+    read_only: true
+    tmpfs:
+      - /tmp
+    sysctls:
+      - net.ipv4.ip_forward=1
+    volumes:
+      - ./data:/data
+      # Hardware-Überwachung (Verwaltung → System): Netzwerk des ganzen Geräts statt nur des Containers
+      - /proc:/host/proc:ro
+    environment:
+      TZ: Europe/Berlin
+      # Optional statt Login im Assistenten (Token wird nie gespeichert):
+      # VIUCORE_HA_URL: http://homeassistant.local:8123
+      # VIUCORE_HA_TOKEN: <Long-Lived-Token>
+
+  # Update-Helfer: hat Zugriff auf Docker, ist aber von außen nicht erreichbar.
+  # ViuCore legt nur einen Auftrag (Versionsnummer) in data/update ab; der Helfer lädt das Image,
+  # startet ViuCore neu und kehrt zur alten Version zurück, falls die neue nicht sauber startet.
+  updater:
+    image: docker:29-cli
+    container_name: viucore-updater
+    restart: unless-stopped
+    entrypoint: ["sh", "/updater.sh"]
+    configs:
+      - source: updater
+        target: /updater.sh
+    # Härtung (M5): keine Rechte-Erweiterung, nur Schreibrechte für den gemeinsamen Ordner data/update
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+      - FOWNER
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data/update:/update
+      - .:/compose:ro
+    environment:
+      TZ: Europe/Berlin
+      VIUCORE_CONTAINER: viucore
+      # Erlaubte Update-Quellen außer dem offiziellen Image und dem gerade laufenden (Leerzeichen-getrennt),
+      # z. B. ein eigener Spiegel: registry.example.de/viucore. Alles andere lehnt der Helfer ab.
+      VIUCORE_UPDATE_QUELLEN: ""
+
+  # ---------- Optional: Automationen (Verwaltung → Automationen) ----------
+  # Node-RED (Apache-2.0):   docker compose --profile nodered up -d   → http://<rechner>:1880
+  #   Ohne NODERED_PASSWORD_HASH ist der Editor nur lesbar (siehe docker/nodered/settings.js).
+  nodered:
+    image: nodered/node-red:${NODERED_VERSION:-4.1.18-22}
+    container_name: viucore-nodered
+    profiles: [nodered]
+    restart: unless-stopped
+    ports:
+      - "1880:1880"
+    volumes:
+      - ./data-nodered:/data
+      - ./docker/nodered/settings.js:/data/settings.js:ro
+    environment:
+      TZ: Europe/Berlin
+      NODERED_USER: ${NODERED_USER:-admin}
+      NODERED_PASSWORD_HASH: ${NODERED_PASSWORD_HASH:-}
+      NODE_RED_CREDENTIAL_SECRET: ${NODE_RED_CREDENTIAL_SECRET:-}
+
+  # n8n Community Edition (Sustainable Use License – kostenlos für eigene/interne Nutzung; nicht Teil von ViuCore,
+  # das offizielle Image wird erst beim Start geladen):   docker compose --profile n8n up -d   → http://<rechner>:5678
+  #   Beim ersten Aufruf sofort das Besitzer-Konto anlegen.
+  n8n:
+    image: n8nio/n8n:${N8N_VERSION:-stable}
+    container_name: viucore-n8n
+    profiles: [n8n]
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    volumes:
+      - ./data-n8n:/home/node/.n8n
+    environment:
+      TZ: Europe/Berlin
+      GENERIC_TIMEZONE: Europe/Berlin
+      N8N_HOST: ${N8N_HOST:-localhost}
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
+      # Zugriff im Heimnetz über http (ohne TLS)
+      N8N_SECURE_COOKIE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "true"
+      N8N_RUNNERS_ENABLED: "true"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+
+configs:
+  updater:
+    content: |
+      D=/update; C=$${VIUCORE_CONTAINER:-viucore}; V=""
+      mkdir -p $$D
+      log() { echo "$$(date '+%F %T') $$*" >> $$D/log.txt; echo "$$*"; }
+      st() { printf '{"state":"%s","text":"%s","version":"%s","at":%s}\n' "$$1" "$$2" "$$V" "$$(date +%s)" > $$D/status.tmp && mv $$D/status.tmp $$D/status.json; log "$$1: $$2"; }
+      lbl() { docker inspect -f "{{index .Config.Labels \"$$1\"}}" $$C; }
+      health() { docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' $$C 2>/dev/null; }
+      compose() { docker compose -p "$$P" --project-directory "$$WD" $$FILES "$$@" >> $$D/log.txt 2>&1; }
+      rollback() {
+        st läuft "$$1 – kehre zur vorherigen Version zurück …"
+        docker tag viucore-vorher:latest "$$IMG"
+        if compose up -d --no-deps --pull never "$$SVC"; then st zurück "$$1 – die vorherige Version läuft wieder."; else st fehler "$$1 – Zurückwechseln fehlgeschlagen, bitte von Hand prüfen."; fi
+      }
+      update() {
+        IMG=$$(docker inspect -f '{{.Config.Image}}' $$C) || { st fehler "Container $$C nicht gefunden"; return; }
+        OLD=$$(docker inspect -f '{{.Image}}' $$C); REPO=$${SRC:-$${IMG%:*}}
+        # Nur bekannte Quellen: offizielles Image, das laufende Image oder ausdrücklich erlaubte (VIUCORE_UPDATE_QUELLEN)
+        case " ghcr.io/eventsbrich/viucore $${IMG%:*} $${VIUCORE_UPDATE_QUELLEN:-} " in
+          *" $$REPO "*) ;;
+          *) st fehler "Update-Quelle $$REPO ist nicht erlaubt (VIUCORE_UPDATE_QUELLEN in compose.yaml)"; return ;;
+        esac
+        P=$$(lbl com.docker.compose.project); WD=$$(lbl com.docker.compose.project.working_dir); SVC=$$(lbl com.docker.compose.service)
+        [ -n "$$P" ] || { st fehler "ViuCore läuft nicht über Docker Compose – bitte von Hand aktualisieren"; return; }
+        FILES=""; for f in $$(lbl com.docker.compose.project.config_files | tr , ' '); do FILES="$$FILES -f /compose/$${f#$$WD/}"; done
+        [ -f /compose/.env ] && FILES="$$FILES --env-file /compose/.env"
+        st läuft "Lade ViuCore $$V herunter …"
+        T=/tmp/dockerlogin; mkdir -p $$T
+        if [ -f $$D/auth ]; then
+          H=$$(sed -n 1p $$D/auth); U=$$(sed -n 2p $$D/auth)
+          sed -n 3p $$D/auth | DOCKER_CONFIG=$$T docker login "$$H" -u "$$U" --password-stdin >> $$D/log.txt 2>&1 || { rm -f $$D/auth $$T/config.json; st fehler "Anmeldung an $$H abgelehnt – Token prüfen"; return; }
+          rm -f $$D/auth
+        fi
+        DOCKER_CONFIG=$$T docker pull -q "$$REPO:$$V" >> $$D/log.txt 2>&1 || { rm -f $$T/config.json; st fehler "Download von $$REPO:$$V fehlgeschlagen"; return; }
+        rm -f $$T/config.json
+        docker tag "$$OLD" viucore-vorher:latest && docker tag "$$REPO:$$V" "$$IMG"
+        st läuft "Starte ViuCore $$V …"
+        compose up -d --no-deps --pull never "$$SVC" || { rollback "Neustart fehlgeschlagen"; return; }
+        i=0; while [ $$i -lt 36 ]; do sleep 5; i=$$((i+1)); h=$$(health)
+          [ "$$h" = healthy ] && { st fertig "ViuCore $$V läuft."; return; }
+          [ "$$h" = unhealthy ] && break
+        done
+        rollback "ViuCore $$V ist nicht sauber gestartet"
+      }
+      log "Update-Helfer gestartet"
+      while :; do
+        date +%s > $$D/helper.alive
+        if [ -f $$D/request ]; then
+          read -r V SRC < $$D/request; rm -f $$D/request
+          echo "$$SRC" | grep -Eq '^([a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+)?$$' || SRC="-"
+          if [ "$$SRC" != "-" ] && echo "$$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$$'; then update; else V=""; rm -f $$D/auth; st fehler "Ungültiger Auftrag"; fi
+          tail -n 300 $$D/log.txt > $$D/log.tmp && mv $$D/log.tmp $$D/log.txt
+        fi
+        sleep 5
+      done

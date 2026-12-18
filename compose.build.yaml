@@ -1,0 +1,9 @@
+# Nur für Entwicklung: ViuCore aus dem Quellcode bauen statt das veröffentlichte Image zu laden
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+# Optional mit Versionsnummer (sonst package.json):  VIUCORE_VERSION=0.3.0 docker compose …
+services:
+  viucore:
+    build:
+      context: .
+      args:
+        VIUCORE_VERSION: ${VIUCORE_VERSION:-}

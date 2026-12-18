@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ViuCore-App-Symbol für Android vor 8.0 (ohne adaptive Symbole): V auf Core Ink -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <path android:fillColor="#FF171C28" android:pathData="M32,4 H88 A28,28 0 0 1 116,32 V88 A28,28 0 0 1 88,116 H32 A28,28 0 0 1 4,88 V32 A28,28 0 0 1 32,4 Z" />
+    <group android:translateX="17.7" android:translateY="29.7" android:scaleX="0.6" android:scaleY="0.6">
+        <path android:pathData="M9,12 Q3,12 6,19 L47,84 Q50,89 57,89 H91 L49,22 Q43,12 34,12 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="3" android:startY="12" android:endX="91" android:endY="89">
+                    <item android:offset="0" android:color="#FFA8F0D6" />
+                    <item android:offset="1" android:color="#FF45BDB1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M106,12 Q96,12 90,22 L48,89 H82 Q89,89 93,83 L134,19 Q138,12 131,12 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="48" android:startY="12" android:endX="138" android:endY="89">
+                    <item android:offset="0" android:color="#FFB8A5FF" />
+                    <item android:offset="1" android:color="#FF7865EE" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#FF514E91" android:pathData="M69.5,54.5 L49,87 Q48,89 55,89 H84 Q89,89 90,86 Z" />
+    </group>
+</vector>

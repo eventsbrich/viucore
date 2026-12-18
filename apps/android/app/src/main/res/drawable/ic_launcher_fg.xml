@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ViuCore-Symbol „flexibles V“ (Brand Kit v1.0), in der sicheren Zone des adaptiven Symbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="23" android:translateY="32" android:scaleX="0.43" android:scaleY="0.43">
+        <path android:pathData="M9,12 Q3,12 6,19 L47,84 Q50,89 57,89 H91 L49,22 Q43,12 34,12 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="3" android:startY="12" android:endX="91" android:endY="89">
+                    <item android:offset="0" android:color="#FFA8F0D6" />
+                    <item android:offset="1" android:color="#FF45BDB1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M106,12 Q96,12 90,22 L48,89 H82 Q89,89 93,83 L134,19 Q138,12 131,12 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="48" android:startY="12" android:endX="138" android:endY="89">
+                    <item android:offset="0" android:color="#FFB8A5FF" />
+                    <item android:offset="1" android:color="#FF7865EE" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#FF514E91" android:pathData="M69.5,54.5 L49,87 Q48,89 55,89 H84 Q89,89 90,86 Z" />
+    </group>
+</vector>

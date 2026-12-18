@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ViuCore nicht erreichbar</title>
+<style>
+	* { box-sizing: border-box; }
+	html, body { margin: 0; height: 100%; }
+	body { font-family: system-ui, sans-serif; color: #f6f7f9; background: #0b0e14; display: grid; place-items: center; padding: 24px;
+		-webkit-user-select: none; user-select: none; text-align: center; }
+	h1 { font-size: 28px; font-weight: 600; margin: 0 0 8px; }
+	p { color: #a9b3c5; font-size: 17px; margin: 6px 0; }
+	code { font: 16px ui-monospace, monospace; color: #c1b6ff; }
+	.row { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
+	button { font-size: 17px; font-weight: 600; padding: 14px 20px; border-radius: 14px; border: 0; background: rgba(255,255,255,.1); color: #f6f7f9; }
+	.primary { background: #c1b6ff; color: #0b0e14; }
+</style>
+</head>
+<body>
+<main>
+	<h1>ViuCore ist gerade nicht erreichbar</h1>
+	<p><code id="base"></code></p>
+	<p id="info">Neuer Versuch in <span id="sec">15</span> Sekunden …</p>
+	<div class="row">
+		<button class="primary" id="retry">Jetzt erneut versuchen</button>
+		<button id="change">Server ändern</button>
+	</div>
+</main>
+<script>
+	const app = window.ViuCoreApp;
+	try { document.getElementById('base').textContent = JSON.parse(app.config()).base; } catch (e) {}
+	let s = 15;
+	setInterval(() => { if (s > 0) document.getElementById('sec').textContent = --s; }, 1000);
+	document.getElementById('retry').onclick = () => app.reload();
+	document.getElementById('change').onclick = () => app.resetServer();
+</script>
+</body>
+</html>

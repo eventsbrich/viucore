@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ViuCore</string>
+    <string name="widget_schalter_text">ViuCore Schalter – Licht, Steckdose, Rollo, Szene</string>
+    <string name="widget_wert_text">ViuCore Wert – Temperatur, Leistung, Akku</string>
+    <string name="widget_szenen_text">ViuCore Szenen-Leiste – bis zu 4 Knöpfe</string>
+</resources>

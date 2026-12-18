@@ -1,0 +1,18 @@
+node_modules
+data/
+.env
+.DS_Store
+Thumbs.db
+
+# Tablet-App (kommt aus GitHub Actions, nicht ins Repo)
+apps/web/app-dist/*
+!apps/web/app-dist/.gitkeep
+data-nodered/
+data-n8n/
+
+# Hauptschlüssel der Installation (M3) – nie einchecken
+**/geheim.key
+
+# nur lokal, nicht im öffentlichen Repository
+/CLAUDE.md
+/marketing/

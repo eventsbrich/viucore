@@ -1,0 +1,132 @@
+import { fail } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
+import { addFotos, getImmich, hasImmichKey, immichAlbums, listFotos, removeFoto, saveImmich } from '#lib/server/fotorahmen.ts';
+import { getQuellen, hasSynologyPass, quelleIds, saveQuellen, synologyAlbums, type Quelle } from '#lib/server/fotoquellen.ts';
+import { apiConnected, disconnectApi, getApi, googleApiIds, googlePickPoll, googlePickStart, hasGoogleSecret, onedriveBrowse, pickStatus, pollLogin, saveApi, startLogin, type Anbieter } from '#lib/server/fotoapi.ts';
+import { qrSvg } from '#lib/server/qr.ts';
+
+export const load: PageServerLoad = async ({ locals }) => {
+	const im = getImmich();
+	let albums: { id: string; name: string; count: number }[] = [];
+	let immichError = '';
+	if (im.url && hasImmichKey()) {
+		try {
+			albums = await immichAlbums();
+		} catch (e) {
+			immichError = (e as Error).message;
+		}
+	}
+	const quellen = getQuellen();
+	let synoAlbums: { id: string; name: string; count: number }[] = [];
+	let synoError = '';
+	if (quellen.synology.url && quellen.synology.user && hasSynologyPass()) {
+		try {
+			synoAlbums = await synologyAlbums();
+		} catch (e) {
+			synoError = (e as Error).message;
+		}
+	}
+	return { fotos: listFotos().slice().reverse(), immich: im, hasKey: hasImmichKey(), albums, immichError, admin: locals.user?.role === 'admin', quellen, hasSynoPass: hasSynologyPass(), synoAlbums, synoError, api: getApi(), apiOn: { onedrive: apiConnected('onedrive'), google: apiConnected('google') }, hasGoogleSecret: hasGoogleSecret(), pick: pickStatus(), googleCount: googleApiIds().length };
+};
+
+const json = async (request: Request) => JSON.parse(String((await request.formData()).get('json')));
+const anbieter = (x: unknown): Anbieter => (x === 'google' ? 'google' : 'onedrive');
+
+export const actions: Actions = {
+	add: async ({ request }) => {
+		const n = addFotos((await json(request)) as string[]);
+		return { ok: `Fotos gespeichert – ${n} im Album.` };
+	},
+	del: async ({ request }) => {
+		removeFoto(String(await json(request)));
+		return { ok: 'Foto gelöscht.' };
+	},
+	// Synology / Google Fotos / OneDrive speichern (nur Admins – Zugangsdaten)
+	quellen: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins können Fotoquellen einrichten.' });
+		const { quellen, synoPass } = await json(request);
+		try {
+			saveQuellen(quellen, synoPass ? String(synoPass) : undefined);
+			return { ok: 'Fotoquellen gespeichert.' };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
+	// Quelle ausprobieren: wie viele Bilder werden gefunden?
+	pruefen: async ({ request }) => {
+		const q = String(await json(request)) as Quelle;
+		if (!['synology', 'google', 'onedrive'].includes(q)) return fail(400, { error: 'Unbekannte Quelle' });
+		try {
+			const n = (await quelleIds(q, true)).length;
+			return n ? { ok: `${n} Fotos gefunden.` } : fail(400, { error: 'Keine Fotos gefunden.' });
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
+	// ---------- OneDrive / Google per Anmeldung (nur Admins) ----------
+	apiSave: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		const { a, cfg, secret } = await json(request);
+		try {
+			saveApi({ [a === 'google' ? 'google' : 'onedrive']: cfg }, secret === undefined ? undefined : String(secret));
+			// wer hier speichert, will diesen Weg nutzen
+			saveQuellen({ [a === 'google' ? 'google' : 'onedrive']: { modus: 'api' } });
+			return { ok: 'Gespeichert.' };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
+	apiLogin: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		try {
+			return await startLogin(anbieter(await json(request)));
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
+	apiPoll: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		return { result: await pollLogin(anbieter(await json(request))).catch((e) => (e as Error).message) };
+	},
+	apiOff: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		disconnectApi(anbieter(await json(request)));
+		return { ok: 'Getrennt.' };
+	},
+	odBrowse: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		try {
+			return { browse: await onedriveBrowse(String((await json(request)) ?? '')) };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
+	gPick: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		try {
+			const url = await googlePickStart((await json(request)) === 'dazu' ? 'dazu' : 'neu');
+			return { url, qr: qrSvg(url, 'Google-Fotos-Auswahl') };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
+	gPoll: async ({ locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		try {
+			return { status: await googlePickPoll() };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
+	// Immich-Zugang nur für Admins (der Schlüssel öffnet die ganze Fotosammlung)
+	immich: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins können Immich einrichten.' });
+		const { url, album, key } = await json(request);
+		try {
+			saveImmich({ url, album }, key ? String(key) : undefined);
+			return { ok: 'Immich gespeichert.' };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	}
+};
