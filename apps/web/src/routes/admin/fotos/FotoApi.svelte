@@ -18,9 +18,11 @@
 	}: { a: 'onedrive' | 'google'; cfg: ApiConfig; connected: boolean; hasSecret?: boolean; pick?: PickStatus; count?: number; admin: boolean } = $props();
 
 	let clientId = $state('');
+	let mandant = $state('');
 	let secret = $state('');
 	$effect(() => {
 		clientId = cfg[a].clientId;
+		mandant = a === 'onedrive' ? (cfg.onedrive.mandant ?? '') : '';
 		secret = '';
 	});
 	let msg = $state('');
@@ -57,7 +59,7 @@
 	const NAME = $derived(a === 'onedrive' ? tr('Microsoft') : tr('Google'));
 
 	async function save() {
-		const r = await act('apiSave', { a, cfg: { clientId }, secret: a === 'google' && secret ? secret : undefined });
+		const r = await act('apiSave', { a, cfg: a === 'onedrive' ? { clientId, mandant } : { clientId }, secret: a === 'google' && secret ? secret : undefined });
 		if (r) {
 			msg = tr('Gespeichert.');
 			await invalidateAll();
@@ -128,7 +130,7 @@
 			{#if a === 'onedrive'}
 				<ol class="mt-2 grid list-decimal gap-1 pl-5 text-white/80">
 					<li><a class="text-glow underline" href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noreferrer">{tr('Microsoft Entra → App-Registrierungen')}</a> {tr('→ „Neue Registrierung“, Name z. B. „ViuCore Fotos“.')}</li>
-					<li>{tr('Kontotypen: „Konten in allen Organisationsverzeichnissen und persönliche Microsoft-Konten“.')}</li>
+					<li>{tr('Kontotypen: „Konten in allen Organisationsverzeichnissen und persönliche Microsoft-Konten“ – oder „Nur Konten in diesem Organisationsverzeichnis“, dann unten die „Verzeichnis-ID (Mandant)“ eintragen.')}</li>
 					<li>{tr('Unter „Authentifizierung“: „Öffentliche Clientflows zulassen“ auf')} <b>{tr('Ja')}</b>.</li>
 					<li>{tr('Unter „API-Berechtigungen“: Microsoft Graph → Delegiert →')} <span class="font-mono">{tr('Files.Read')}</span> {tr('(und')} <span class="font-mono">{tr('User.Read')}</span>).</li>
 					<li>{tr('Die „Anwendungs-ID (Client)“ hier eintragen. Ein Geheimnis braucht es nicht.')}</li>
@@ -144,6 +146,9 @@
 		</details>
 		<div class="grid gap-2 sm:grid-cols-2">
 			<label class="grid gap-1 text-sm">{tr('Client-ID')}<input class={FIELD} bind:value={clientId} placeholder={a === 'onedrive' ? tr('1234abcd-…') : tr('…apps.googleusercontent.com')} autocomplete="off" /></label>
+			{#if a === 'onedrive'}
+				<label class="grid gap-1 text-sm">{tr('Verzeichnis (Mandanten-ID) – optional')}<input class={FIELD} bind:value={mandant} placeholder={tr('leer = alle Konten')} autocomplete="off" /></label>
+			{/if}
 			{#if a === 'google'}
 				<label class="grid gap-1 text-sm">{tr('Clientschlüssel')}<input type="password" class={FIELD} bind:value={secret} placeholder={hasSecret ? tr('gespeichert – leer lassen zum Behalten') : ''} autocomplete="off" /></label>
 			{/if}

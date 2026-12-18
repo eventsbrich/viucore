@@ -5,7 +5,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { PANEL, BTN, BTN_PRIMARY, BTN_DANGER, FIELD, HINT } from '#lib/admin/ui.ts';
 
-	type Cfg = { keep: number; synology: { on: boolean; url: string; user: string; path: string }; onedrive: { on: boolean; clientId: string }; google: { on: boolean; clientId: string } };
+	type Cfg = { keep: number; synology: { on: boolean; url: string; user: string; path: string }; onedrive: { on: boolean; clientId: string; mandant?: string }; google: { on: boolean; clientId: string } };
 	type St = Partial<Record<'synology' | 'onedrive' | 'google', { at: number; ok: boolean; text: string }>>;
 	let { cfg, connected, status }: { cfg: Cfg; connected: { synology: boolean; onedrive: boolean; google: boolean; password: boolean }; status: St } = $props();
 
@@ -98,12 +98,16 @@
 			<label class="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" class="h-5 w-5 rounded border-white/30 bg-white/5 text-glow" bind:checked={c.onedrive.on} /> {tr('OneDrive')}</label>
 			<span class="text-xs {connected.onedrive ? 'text-mint' : 'text-muted'}">{connected.onedrive ? 'verbunden' : tr('nicht verbunden')}{#if stat('onedrive')} · {when(stat('onedrive')?.at)} {stat('onedrive')?.ok ? 'gesichert' : stat('onedrive')?.text}{/if}</span>
 		</div>
-		<label class="grid gap-1 text-sm">{tr('Client-ID (Anwendungs-ID) der App-Registrierung')}<input class={FIELD} bind:value={c.onedrive.clientId} placeholder="00000000-0000-0000-0000-000000000000" /></label>
+		<div class="grid gap-3 sm:grid-cols-2">
+			<label class="grid gap-1 text-sm">{tr('Client-ID (Anwendungs-ID) der App-Registrierung')}<input class={FIELD} bind:value={c.onedrive.clientId} placeholder="00000000-0000-0000-0000-000000000000" /></label>
+			<label class="grid gap-1 text-sm">{tr('Verzeichnis (Mandanten-ID) – optional')}<input class={FIELD} bind:value={c.onedrive.mandant} placeholder={tr('leer = alle Konten')} autocomplete="off" /></label>
+		</div>
+		<p class="-mt-1 {HINT}">{tr('Nur nötig, wenn die App-Registrierung auf „Nur Konten in diesem Organisationsverzeichnis“ steht (typisch für Firmen-OneDrive): „Verzeichnis-ID (Mandant)“ aus der Übersicht der App-Registrierung. Sonst leer lassen.')}</p>
 		<details class="text-sm text-white/80">
 			<summary class="cursor-pointer">{tr('So registrierst du die App bei Microsoft (einmalig, kostenlos)')}</summary>
 			<ol class="mt-2 grid list-decimal gap-1 pl-5">
 				<li>{tr('portal.azure.com → „App-Registrierungen“ → „Neue Registrierung“, Name z. B. „ViuCore“.')}</li>
-				<li>{tr('Kontotypen: „Konten in einem beliebigen Organisationsverzeichnis und persönliche Microsoft-Konten“.')}</li>
+				<li>{tr('Kontotypen: „Konten in einem beliebigen Organisationsverzeichnis und persönliche Microsoft-Konten“ – oder „Nur Konten in diesem Organisationsverzeichnis“, dann oben die Verzeichnis-ID eintragen.')}</li>
 				<li>{tr('Unter „Authentifizierung“ ganz unten „Öffentliche Clientflows zulassen“ auf')} <b>{tr('Ja')}</b>.</li>
 				<li>{tr('Unter „API-Berechtigungen“: Microsoft Graph → Delegiert →')} <b>{tr('Files.ReadWrite.AppFolder')}</b> {tr('hinzufügen.')}</li>
 				<li>{tr('Die „Anwendungs-ID (Client)“ oben hier eintragen, speichern, dann „Mit OneDrive verbinden“.')}</li>
