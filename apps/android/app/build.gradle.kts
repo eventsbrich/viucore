@@ -5,7 +5,8 @@ plugins {
 }
 
 // Version = Build-Nummer von GitHub Actions (lokal 1)
-val runNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+// Versionsnummer = Lauf-Nummer + 100: das öffentliche Repo (seit 18.12.2026) zählt wieder ab 1, das alte kam bis 23
+val runNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + 100
 val keystore: String? = System.getenv("VIUCORE_KEYSTORE")
 
 android {

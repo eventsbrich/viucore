@@ -49,7 +49,8 @@ jobs:
         run: |
           mkdir -p out
           cp apps/android/app/build/outputs/apk/release/app-release.apk out/viucore-display.apk
-          printf '{"versionCode": %s, "versionName": "1.0.%s", "built": "%s"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" "$(date -u +%FT%TZ)" > out/version.json
+          V=$((GITHUB_RUN_NUMBER + 100)) # wie build.gradle.kts
+          printf '{"versionCode": %s, "versionName": "1.0.%s", "built": "%s"}\n' "$V" "$V" "$(date -u +%FT%TZ)" > out/version.json
           ls -l out && cat out/version.json
 
       - uses: actions/upload-artifact@v4
