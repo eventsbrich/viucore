@@ -5,7 +5,6 @@ Du hast eine Schwachstelle in ViuCore gefunden? Danke, dass du sie verantwortung
 ## Kontakt
 
 - **E-Mail:** events@brich.me – Betreff „ViuCore Sicherheit“
-- **Hersteller:** Dennis Brich, Auf dem Bruch 54, 45475 Mülheim an der Ruhr
 - Sprachen: Deutsch, Englisch
 
 Bitte **keine** öffentlichen Beiträge (Foren, Social Media, öffentliche Issues), bevor die Lücke behoben ist.
