@@ -157,7 +157,7 @@ export async function onedriveApiIds(force = false): Promise<string[]> {
 	if (!force && listCache && Date.now() - listCache.at < 15 * 60_000) return listCache.ids;
 	const c = getApi().onedrive;
 	const base = c.album ? `/me/drive/items/${encodeURIComponent(c.album)}/children` : c.ordner ? `/me/drive/root:/${enc(c.ordner)}:/children` : '';
-	if (!base) throw new Error('OneDrive: bitte einen Ordner oder ein Album auswählen.');
+	if (!base) throw new Error('OneDrive: bitte unter Verwaltung → Fotos einen Ordner oder ein Album auswählen.');
 	const ids: string[] = [];
 	let next: string | null = `${base}?$select=id,name,image,file&$top=500`;
 	for (let i = 0; next && i < 20; i++) {
