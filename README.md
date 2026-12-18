@@ -5,6 +5,11 @@
 </p>
 
 <p align="center">
+  <a href="https://www.paypal.me/DennisBrich"><img src="https://img.shields.io/badge/Mit_PayPal_spenden-ffc439?style=for-the-badge&logo=paypal&logoColor=111111&labelColor=ffc439" alt="Mit PayPal spenden"></a><br>
+  <sub>ViuCore ist kostenlos – wenn es dir gefällt, freue ich mich über eine Spende.</sub>
+</p>
+
+<p align="center">
   <b>Tablets an der Wand, die zeigen, was zu Hause los ist</b> – Energie, Wetter, Geräte, Kameras –<br>
   und mit einem Tipp Licht, Rollos und mehr schalten. Läuft bei dir zu Hause, ohne Cloud.<br>
   <b>Freie Software (AGPL-3.0), kostenlos, ohne Abo.</b>
@@ -386,8 +391,3 @@ Fehler und Wünsche gern als [Issue](https://github.com/eventsbrich/viucore-inst
 
 <p align="center"><sub>Copyright © 2026 Dennis Brich</sub></p>
 
-<p align="center">
-  <br>
-  Gefällt dir ViuCore? Über eine Spende freue ich mich:<br><br>
-  <a href="https://www.paypal.me/DennisBrich"><img src="https://img.shields.io/badge/Mit_PayPal_spenden-ffc439?style=for-the-badge&logo=paypal&logoColor=111111&labelColor=ffc439" alt="Mit PayPal spenden"></a>
-</p>
