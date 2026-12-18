@@ -59,7 +59,7 @@ const KEIN_UMLEITEN = /^\/(d|app|api|tls|mcp|fonts|_app|\.well-known)(\/|$)/;
 
 // Wer darf was – erste passende Regel zählt; alles andere darf jeder angemeldete Benutzer (ansehen, schalten)
 const RULES: [RegExp, Role[]][] = [
-	[/^\/admin\/(tablets|benutzer|ha|email|fernzugriff|sicherung|updates|protokoll|system|sicherheit|https|ki|automation|uhrwerk|ereignisse|netzwerk)(\/|$)/, ['admin']],
+	[/^\/admin\/(tablets|benutzer|ha|email|konten|fernzugriff|sicherung|updates|protokoll|system|sicherheit|https|ki|automation|uhrwerk|ereignisse|netzwerk)(\/|$)/, ['admin']],
 	[/^\/api\/(devices|admin)(\/|$)/, ['admin']],
 	[/^\/(tablets|setup)(\/|$)/, ['admin']],
 	[/^\/admin(\/|$)/, ['admin', 'bearbeiter']],

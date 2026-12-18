@@ -52,6 +52,7 @@ export const NAV: NavGroup[] = [
 			{ href: '/admin/benutzer', label: 'Benutzer & Rollen', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75', roles: AD },
 			{ href: '/admin/ha', label: 'Home Assistant', icon: 'M3 11l9-8 9 8v10H3zM9 21v-6h6v6', roles: AD },
 			{ href: '/admin/spotify', label: 'Spotify', icon: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M7 9.5c3.5-1 7-.6 10 1M7.5 12.8c3-.8 6-.4 8.5 1M8 15.8c2.4-.6 4.7-.3 6.7.8', roles: AD },
+			{ href: '/admin/konten', label: 'Konten (Microsoft, Google)', icon: 'M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21a8 8 0 0 1 16 0M17 8h5M19.5 5.5v5', roles: AD },
 			{ href: '/admin/email', label: 'E-Mail', icon: 'M3 5h18v14H3zM3 6l9 7 9-7', roles: AD },
 			{ href: '/admin/fernzugriff', label: 'Fernzugriff', icon: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20', roles: AD },
 			{ href: '/admin/https', label: 'HTTPS', icon: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4M12 15v2', roles: AD },

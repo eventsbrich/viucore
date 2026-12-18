@@ -1,20 +1,20 @@
-// Sicherung zusätzlich in die Cloud: Synology (File Station), OneDrive (Microsoft Graph, App-Ordner), Google Drive (nur eigene Dateien).
-// Anmeldung bei Microsoft/Google per Gerätecode (Code auf microsoft.com/devicelogin bzw. google.com/device eingeben).
+// Sicherung zusätzlich in die Cloud: Synology (File Station), OneDrive (Microsoft Graph, Ordner wählbar), Google Drive (nur eigene Ordner).
+// Die Anmeldung bei Microsoft/Google ist zentral (Verwaltung → Konten, siehe konten.ts).
 // Zugangsdaten gehen nie unverschlüsselt in die Cloud: ohne Sicherungs-Passwort ohne Zugangsdaten, mit Passwort komplett und AES-256-GCM-verschlüsselt.
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
 import { getSetting, setSetting } from './db';
 import { log } from './log';
 import { createBackup, type BackupFile } from './backup';
-import { msBasis, msFehler, msMandant } from './microsoft';
+import { kontoToken, kontoVerbunden, odPfad, sauberPfad } from './konten';
 
 export type Ziel = 'synology' | 'onedrive' | 'google';
 export interface CloudConfig {
 	keep: number; // so viele Sicherungen je Ziel behalten
 	synology: { on: boolean; url: string; user: string; path: string };
-	onedrive: { on: boolean; clientId: string; mandant: string };
-	google: { on: boolean; clientId: string };
+	onedrive: { on: boolean; ordner: string }; // '' = App-Ordner „Apps/ViuCore“
+	google: { on: boolean; ordnerId: string; ordnerName: string }; // '' = Ordner „ViuCore Sicherungen“
 }
-const DEFAULT: CloudConfig = { keep: 10, synology: { on: false, url: '', user: '', path: '/home/ViuCore-Sicherungen' }, onedrive: { on: false, clientId: '', mandant: '' }, google: { on: false, clientId: '' } };
+const DEFAULT: CloudConfig = { keep: 10, synology: { on: false, url: '', user: '', path: '/home/ViuCore-Sicherungen' }, onedrive: { on: false, ordner: '' }, google: { on: false, ordnerId: '', ordnerName: '' } };
 export const getCloud = (): CloudConfig => {
 	const c = getSetting<Partial<CloudConfig>>('backup_cloud', {});
 	return { keep: c.keep ?? DEFAULT.keep, synology: { ...DEFAULT.synology, ...c.synology }, onedrive: { ...DEFAULT.onedrive, ...c.onedrive }, google: { ...DEFAULT.google, ...c.google } };
@@ -25,26 +25,28 @@ const setStatus = (z: Ziel, s: Status) => setSetting('backup_cloud_state', { ...
 
 export const connected = () => ({
 	synology: !!getSetting('secret.backup_synology_pass', ''),
-	onedrive: !!getSetting<Tokens | null>('secret.backup_onedrive', null)?.refresh,
-	google: !!getSetting<Tokens | null>('secret.backup_google', null)?.refresh,
+	onedrive: kontoVerbunden('microsoft'),
+	google: kontoVerbunden('google'),
 	password: !!getSetting('secret.backup_pass', '')
 });
 
-export function saveCloud(c: Partial<CloudConfig>, s: { synologyPass?: string; googleSecret?: string; backupPass?: string }) {
+export function saveCloud(c: Partial<CloudConfig>, s: { synologyPass?: string; backupPass?: string }) {
 	const cur = getCloud();
 	const syn = { ...cur.synology, ...c.synology };
 	syn.url = String(syn.url ?? '').trim().replace(/\/+$/, '');
 	if (syn.url && !/^https?:\/\/[^\s]+$/.test(syn.url)) throw new Error('Synology: Adresse mit http:// oder https:// angeben');
 	syn.path = '/' + String(syn.path || DEFAULT.synology.path).replace(/^\/+|\/+$/g, '');
-	const id = (v: unknown) => String(v ?? '').trim().slice(0, 200);
 	setSetting('backup_cloud', {
 		keep: Math.max(1, Math.min(100, Math.round(Number(c.keep ?? cur.keep) || 10))),
 		synology: { on: !!syn.on, url: syn.url, user: String(syn.user ?? '').slice(0, 64), path: syn.path },
-		onedrive: { on: !!c.onedrive?.on, clientId: id(c.onedrive?.clientId ?? cur.onedrive.clientId), mandant: msMandant(c.onedrive?.mandant ?? cur.onedrive.mandant) },
-		google: { on: !!c.google?.on, clientId: id(c.google?.clientId ?? cur.google.clientId) }
+		onedrive: { on: !!(c.onedrive?.on ?? cur.onedrive.on), ordner: sauberPfad(c.onedrive?.ordner ?? cur.onedrive.ordner) },
+		google: {
+			on: !!(c.google?.on ?? cur.google.on),
+			ordnerId: /^[\w-]{0,200}$/.test(String(c.google?.ordnerId ?? cur.google.ordnerId)) ? String(c.google?.ordnerId ?? cur.google.ordnerId) : '',
+			ordnerName: String(c.google?.ordnerName ?? cur.google.ordnerName).slice(0, 300)
+		}
 	} satisfies CloudConfig);
 	if (s.synologyPass) setSetting('secret.backup_synology_pass', s.synologyPass);
-	if (s.googleSecret) setSetting('secret.backup_google_secret', s.googleSecret.trim());
 	if (s.backupPass !== undefined && s.backupPass !== '') {
 		if (s.backupPass.length < 8) throw new Error('Das Sicherungs-Passwort braucht mindestens 8 Zeichen.');
 		setSetting('secret.backup_pass', s.backupPass);
@@ -93,83 +95,23 @@ function cloudContent(): { name: string; body: string } {
 }
 const OURS = /^viucore-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}\.(json|viucore)$/;
 
-// ---------- OAuth per Gerätecode (Microsoft / Google) ----------
-type Tokens = { access: string; refresh: string; expires: number };
-type Device = { userCode: string; url: string; deviceCode: string; interval: number; until: number };
-const pending = new Map<'onedrive' | 'google', Device>();
-const MS_SCOPE = 'Files.ReadWrite.AppFolder offline_access';
-const G_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const accessToken = (z: 'onedrive' | 'google') => kontoToken(z === 'onedrive' ? 'microsoft' : 'google');
 
-export async function startDeviceLogin(z: 'onedrive' | 'google'): Promise<{ code: string; url: string }> {
-	const c = getCloud();
-	const clientId = z === 'onedrive' ? c.onedrive.clientId : c.google.clientId;
-	if (!clientId) throw new Error('Bitte zuerst die Client-ID eintragen und speichern.');
-	const r = z === 'onedrive'
-		? await fetch(msBasis(c.onedrive.mandant) + '/devicecode', { method: 'POST', body: new URLSearchParams({ client_id: clientId, scope: MS_SCOPE }) })
-		: await fetch('https://oauth2.googleapis.com/device/code', { method: 'POST', body: new URLSearchParams({ client_id: clientId, scope: G_SCOPE }) });
-	const j = (await r.json()) as { user_code?: string; device_code?: string; verification_uri?: string; verification_url?: string; interval?: number; expires_in?: number; error_description?: string; error?: string };
-	if (!r.ok || !j.device_code) throw new Error(z === 'onedrive' ? `Microsoft lehnt ab: ${msFehler(j, r.status)}` : `Google lehnt ab: ${j.error_description ?? j.error ?? r.status}`);
-	const d: Device = { userCode: j.user_code!, url: j.verification_uri ?? j.verification_url ?? '', deviceCode: j.device_code, interval: j.interval ?? 5, until: Date.now() + (j.expires_in ?? 900) * 1000 };
-	pending.set(z, d);
-	return { code: d.userCode, url: d.url };
-}
-
-/** Einmal nachfragen, ob die Anmeldung bestätigt wurde: 'ok' | 'warten' | Fehlertext */
-export async function pollDeviceLogin(z: 'onedrive' | 'google'): Promise<'ok' | 'warten' | string> {
-	const d = pending.get(z);
-	if (!d) return 'Keine Anmeldung offen.';
-	if (Date.now() > d.until) {
-		pending.delete(z);
-		return 'Der Code ist abgelaufen – bitte neu starten.';
-	}
-	const c = getCloud();
-	const body =
-		z === 'onedrive'
-			? new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:device_code', client_id: c.onedrive.clientId, device_code: d.deviceCode })
-			: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:device_code', client_id: c.google.clientId, client_secret: getSetting('secret.backup_google_secret', ''), device_code: d.deviceCode });
-	const r = await fetch(z === 'onedrive' ? msBasis(c.onedrive.mandant) + '/token' : 'https://oauth2.googleapis.com/token', { method: 'POST', body });
-	const j = (await r.json()) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string; error_description?: string };
-	if (j.access_token && j.refresh_token) {
-		setSetting(z === 'onedrive' ? 'secret.backup_onedrive' : 'secret.backup_google', { access: j.access_token, refresh: j.refresh_token, expires: Date.now() + (j.expires_in ?? 3600) * 1000 - 60_000 } satisfies Tokens);
-		pending.delete(z);
-		log.info('sicherung', `${z === 'onedrive' ? 'OneDrive' : 'Google Drive'} verbunden`);
-		return 'ok';
-	}
-	if (j.error === 'authorization_pending' || j.error === 'slow_down') return 'warten';
-	pending.delete(z);
-	return z === 'onedrive' ? msFehler(j, `Fehler ${r.status}`) : (j.error_description ?? j.error ?? `Fehler ${r.status}`);
-}
-export const disconnect = (z: 'onedrive' | 'google') => setSetting(z === 'onedrive' ? 'secret.backup_onedrive' : 'secret.backup_google', null);
-
-async function accessToken(z: 'onedrive' | 'google'): Promise<string> {
-	const key = z === 'onedrive' ? 'secret.backup_onedrive' : 'secret.backup_google';
-	const t = getSetting<Tokens | null>(key, null);
-	if (!t?.refresh) throw new Error('Nicht verbunden – bitte in der Verwaltung anmelden.');
-	if (t.access && Date.now() < t.expires) return t.access;
-	const c = getCloud();
-	const body =
-		z === 'onedrive'
-			? new URLSearchParams({ grant_type: 'refresh_token', client_id: c.onedrive.clientId, refresh_token: t.refresh, scope: MS_SCOPE })
-			: new URLSearchParams({ grant_type: 'refresh_token', client_id: c.google.clientId, client_secret: getSetting('secret.backup_google_secret', ''), refresh_token: t.refresh });
-	const r = await fetch(z === 'onedrive' ? msBasis(c.onedrive.mandant) + '/token' : 'https://oauth2.googleapis.com/token', { method: 'POST', body });
-	const j = (await r.json()) as { access_token?: string; refresh_token?: string; expires_in?: number; error_description?: string };
-	if (!j.access_token) throw new Error('Anmeldung abgelaufen – bitte neu verbinden (' + (j.error_description ?? r.status) + ')');
-	setSetting(key, { access: j.access_token, refresh: j.refresh_token ?? t.refresh, expires: Date.now() + (j.expires_in ?? 3600) * 1000 - 60_000 } satisfies Tokens);
-	return j.access_token;
-}
-
-// ---------- OneDrive (App-Ordner „Apps/ViuCore“) ----------
-const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
+// ---------- OneDrive (gewählter Ordner, sonst App-Ordner „Apps/ViuCore“) ----------
+const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
+const odOrdner = () => getCloud().onedrive.ordner;
+/** Adresse einer Datei im Zielordner (Graph-Pfadschreibweise, ohne abschließendes „:“) */
+const odDatei = (name: string) => (odOrdner() ? `${GRAPH}/root:/${odPfad(odOrdner())}/${encodeURIComponent(name)}` : `${GRAPH}/special/approot:/${encodeURIComponent(name)}`);
 async function onedriveUpload(name: string, body: string) {
 	const tok = await accessToken('onedrive');
 	const buf = Buffer.from(body);
 	if (buf.length <= 4 * 1024 * 1024) {
-		const r = await fetch(`${GRAPH}:/${encodeURIComponent(name)}:/content`, { method: 'PUT', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/octet-stream' }, body: buf });
+		const r = await fetch(`${odDatei(name)}:/content`, { method: 'PUT', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/octet-stream' }, body: buf });
 		if (!r.ok) throw new Error(`OneDrive: Hochladen fehlgeschlagen (${r.status})`);
 		return;
 	}
 	// große Dateien: Upload-Sitzung in 5-MB-Stücken
-	const s = await fetch(`${GRAPH}:/${encodeURIComponent(name)}:/createUploadSession`, { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: '{}' });
+	const s = await fetch(`${odDatei(name)}:/createUploadSession`, { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: '{}' });
 	const { uploadUrl } = (await s.json()) as { uploadUrl?: string };
 	if (!uploadUrl) throw new Error(`OneDrive: Upload-Sitzung fehlgeschlagen (${s.status})`);
 	const CH = 5 * 1024 * 1024;
@@ -181,14 +123,17 @@ async function onedriveUpload(name: string, body: string) {
 }
 async function onedriveCleanup(keep: number) {
 	const tok = await accessToken('onedrive');
-	const r = await fetch(`${GRAPH}/children?$select=id,name,createdDateTime&$top=500`, { headers: { authorization: 'Bearer ' + tok } });
+	const base = odOrdner() ? `${GRAPH}/root:/${odPfad(odOrdner())}:` : `${GRAPH}/special/approot`;
+	const r = await fetch(`${base}/children?$select=id,name,createdDateTime&$top=500`, { headers: { authorization: 'Bearer ' + tok } });
 	const j = (await r.json()) as { value?: { id: string; name: string; createdDateTime: string }[] };
 	const ours = (j.value ?? []).filter((f) => OURS.test(f.name)).sort((a, b) => (a.name < b.name ? 1 : -1));
-	for (const f of ours.slice(keep)) await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${f.id}`, { method: 'DELETE', headers: { authorization: 'Bearer ' + tok } });
+	for (const f of ours.slice(keep)) await fetch(`${GRAPH}/items/${f.id}`, { method: 'DELETE', headers: { authorization: 'Bearer ' + tok } });
 }
 
-// ---------- Google Drive (Ordner „ViuCore Sicherungen“, nur von ViuCore angelegte Dateien) ----------
+// ---------- Google Drive (gewählter Ordner, sonst „ViuCore Sicherungen“ – nur von ViuCore angelegte Ordner) ----------
 async function googleFolder(tok: string): Promise<string> {
+	const gewaehlt = getCloud().google.ordnerId;
+	if (gewaehlt) return gewaehlt;
 	const known = getSetting('backup_google_folder', '');
 	if (known) {
 		const r = await fetch(`https://www.googleapis.com/drive/v3/files/${known}?fields=id,trashed`, { headers: { authorization: 'Bearer ' + tok } });

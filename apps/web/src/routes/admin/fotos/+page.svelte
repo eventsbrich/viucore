@@ -172,8 +172,8 @@
 			{@render modus('onedrive')}
 		</div>
 		{#if q.onedrive.modus === 'api'}
-			<p class={HINT}>{tr('Microsoft Graph mit eigener App-Registrierung: beliebiger Ordner oder Album, auch geschäftliche Konten (Microsoft 365). Neue Bilder im Ordner erscheinen automatisch. Unten „Speichern“, damit der Fotorahmen diesen Weg nutzt.')}</p>
-			<FotoApi a="onedrive" cfg={data.api} connected={data.apiOn.onedrive} admin={data.admin} />
+			<p class={HINT}>{tr('Über dein Microsoft-Konto (Verwaltung → Konten): beliebiger Ordner oder Album, auch geschäftliche Konten (Microsoft 365). Neue Bilder im Ordner erscheinen automatisch. Unten „Speichern“, damit der Fotorahmen diesen Weg nutzt.')}</p>
+			<FotoApi a="onedrive" cfg={data.api} connected={data.apiOn.onedrive} admin={data.admin} konto={data.msKonto} />
 		{:else}
 			<p class={HINT}>{tr('Ordner in OneDrive teilen → „Jeder mit dem Link kann anzeigen“ → Link hier einfügen. Nur privates OneDrive; für geschäftliche Konten „Per Anmeldung (API)“ wählen.')}</p>
 			<label class="grid gap-1 text-sm">{tr('Freigabe-Link zum Ordner')}<input class={FIELD} bind:value={q.onedrive.link} placeholder="https://1drv.ms/f/…" disabled={!data.admin} /></label>

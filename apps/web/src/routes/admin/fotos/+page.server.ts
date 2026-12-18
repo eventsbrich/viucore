@@ -4,6 +4,7 @@ import { addFotos, getImmich, hasImmichKey, immichAlbums, listFotos, removeFoto,
 import { getQuellen, hasSynologyPass, quelleIds, saveQuellen, synologyAlbums, type Quelle } from '#lib/server/fotoquellen.ts';
 import { apiConnected, disconnectApi, getApi, googleApiIds, googlePickPoll, googlePickStart, hasGoogleSecret, onedriveBrowse, pickStatus, pollLogin, saveApi, startLogin, type Anbieter } from '#lib/server/fotoapi.ts';
 import { qrSvg } from '#lib/server/qr.ts';
+import { getKonten } from '#lib/server/konten.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const im = getImmich();
@@ -26,7 +27,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			synoError = (e as Error).message;
 		}
 	}
-	return { fotos: listFotos().slice().reverse(), immich: im, hasKey: hasImmichKey(), albums, immichError, admin: locals.user?.role === 'admin', quellen, hasSynoPass: hasSynologyPass(), synoAlbums, synoError, api: getApi(), apiOn: { onedrive: apiConnected('onedrive'), google: apiConnected('google') }, hasGoogleSecret: hasGoogleSecret(), pick: pickStatus(), googleCount: googleApiIds().length };
+	return { fotos: listFotos().slice().reverse(), immich: im, hasKey: hasImmichKey(), albums, immichError, admin: locals.user?.role === 'admin', quellen, hasSynoPass: hasSynologyPass(), synoAlbums, synoError, api: getApi(), apiOn: { onedrive: apiConnected('onedrive'), google: apiConnected('google') }, hasGoogleSecret: hasGoogleSecret(), pick: pickStatus(), googleCount: googleApiIds().length, msKonto: getKonten().microsoft.name.replace(/^verbunden$/, '') };
 };
 
 const json = async (request: Request) => JSON.parse(String((await request.formData()).get('json')));
@@ -90,8 +91,12 @@ export const actions: Actions = {
 	},
 	apiOff: async ({ request, locals }) => {
 		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
-		disconnectApi(anbieter(await json(request)));
-		return { ok: 'Getrennt.' };
+		try {
+			disconnectApi(anbieter(await json(request)));
+			return { ok: 'Getrennt.' };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
 	},
 	odBrowse: async ({ request, locals }) => {
 		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });

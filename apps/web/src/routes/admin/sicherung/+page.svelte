@@ -92,5 +92,5 @@
 	<p class="mt-3 {HINT}">{tr('Gespeichert im Datenordner unter')} <span class="font-mono">{tr('backups/')}</span>{tr('. Gegen Ausfall der Speicherkarte zusätzlich regelmäßig herunterladen.')}</p>
 </section>
 
-<CloudBackup cfg={data.cloud} connected={data.cloudConnected} status={data.cloudStatus} />
+<CloudBackup cfg={data.cloud} connected={data.cloudConnected} status={data.cloudStatus} konten={data.konten} />
 

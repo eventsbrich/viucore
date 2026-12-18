@@ -3,22 +3,23 @@
 	// Sicherung in die Cloud: Synology, OneDrive, Google Drive – mit Anmeldung per Gerätecode und optionaler Verschlüsselung
 	import { applyAction, deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import GeraeteAnmeldung from '#lib/admin/GeraeteAnmeldung.svelte';
+	import OrdnerWahl from '#lib/admin/OrdnerWahl.svelte';
 	import { PANEL, BTN, BTN_PRIMARY, BTN_DANGER, FIELD, HINT } from '#lib/admin/ui.ts';
 
-	type Cfg = { keep: number; synology: { on: boolean; url: string; user: string; path: string }; onedrive: { on: boolean; clientId: string; mandant?: string }; google: { on: boolean; clientId: string } };
+	type Cfg = { keep: number; synology: { on: boolean; url: string; user: string; path: string }; onedrive: { on: boolean; ordner: string }; google: { on: boolean; ordnerId: string; ordnerName: string } };
+	type KSt = { eingerichtet: boolean; verbunden: boolean; name: string };
 	type St = Partial<Record<'synology' | 'onedrive' | 'google', { at: number; ok: boolean; text: string }>>;
-	let { cfg, connected, status }: { cfg: Cfg; connected: { synology: boolean; onedrive: boolean; google: boolean; password: boolean }; status: St } = $props();
+	let { cfg, connected, status, konten }: { cfg: Cfg; connected: { synology: boolean; onedrive: boolean; google: boolean; password: boolean }; status: St; konten: { microsoft: KSt; google: KSt } } = $props();
 
-	let c = $state<Cfg>({ keep: 10, synology: { on: false, url: '', user: '', path: '' }, onedrive: { on: false, clientId: '' }, google: { on: false, clientId: '' } });
-	let secrets = $state({ synologyPass: '', googleSecret: '', backupPass: '' });
+	let c = $state<Cfg>({ keep: 10, synology: { on: false, url: '', user: '', path: '' }, onedrive: { on: false, ordner: '' }, google: { on: false, ordnerId: '', ordnerName: '' } });
+	let secrets = $state({ synologyPass: '', backupPass: '' });
 	$effect(() => {
 		c = structuredClone(cfg);
-		secrets = { synologyPass: '', googleSecret: '', backupPass: '' };
+		secrets = { synologyPass: '', backupPass: '' };
 	});
 	let busy = $state(false);
 	let msg = $state<{ ok?: string; error?: string } | null>(null);
-	let login = $state<{ z: 'onedrive' | 'google'; code: string; url: string; info: string; fehler?: boolean; ok?: boolean } | null>(null);
+	let wahl = $state<'onedrive' | 'google' | null>(null);
 
 	async function post(action: string, payload: unknown) {
 		busy = true;
@@ -39,25 +40,17 @@
 		const d = await post('cloud', { cfg: c, ...secrets });
 		if (!d.error) await invalidateAll();
 	}
-	async function connect(z: 'onedrive' | 'google') {
-		const d = await post('cloudLogin', z);
-		if (d.error) return;
-		login = { z, code: String(d.code), url: String(d.url), info: tr('Warte auf Bestätigung …') };
-		const tick = async () => {
-			if (!login || login.z !== z || login.ok || login.fehler) return;
-			const p = await post('cloudPoll', z);
-			if (!login || login.z !== z) return; // inzwischen abgebrochen
-			if (p.result === 'ok') {
-				login.ok = true;
-				msg = { ok: tr('{p0} ist verbunden.', { p0: z === 'onedrive' ? 'OneDrive' : 'Google Drive' }) };
-				await invalidateAll();
-			} else if (p.result === 'warten') setTimeout(tick, 5000);
-			else {
-				login.fehler = true;
-				login.info = String(p.result ?? p.error ?? tr('Fehler'));
-			}
-		};
-		setTimeout(tick, 5000);
+	// gewählten Ordner übernehmen und gleich speichern
+	async function ordnerGewaehlt(z: 'onedrive' | 'google', o: { id: string; pfad: string }) {
+		wahl = null;
+		if (z === 'onedrive') c.onedrive.ordner = o.pfad;
+		else c.google = { ...c.google, ordnerId: o.id, ordnerName: o.pfad || 'Meine Ablage' };
+		await save();
+	}
+	async function standard(z: 'onedrive' | 'google') {
+		if (z === 'onedrive') c.onedrive.ordner = '';
+		else c.google = { ...c.google, ordnerId: '', ordnerName: '' };
+		await save();
 	}
 	const when = (t?: number) => (t ? new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 	const stat = (z: 'synology' | 'onedrive' | 'google') => status[z];
@@ -99,69 +92,42 @@
 	<div class="grid gap-3 rounded-2xl bg-white/5 p-4">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<label class="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" class="h-5 w-5 rounded border-white/30 bg-white/5 text-glow" bind:checked={c.onedrive.on} /> {tr('OneDrive')}</label>
-			<span class="text-xs {connected.onedrive ? 'text-mint' : 'text-muted'}">{connected.onedrive ? 'verbunden' : tr('nicht verbunden')}{#if stat('onedrive')} · {when(stat('onedrive')?.at)} {stat('onedrive')?.ok ? 'gesichert' : stat('onedrive')?.text}{/if}</span>
+			{#if stat('onedrive')}<span class="text-xs {stat('onedrive')?.ok ? 'text-mint' : 'text-red-200'}">{when(stat('onedrive')?.at)} · {stat('onedrive')?.ok ? tr('gesichert') : stat('onedrive')?.text}</span>{/if}
 		</div>
-		<div class="grid gap-3 sm:grid-cols-2">
-			<label class="grid gap-1 text-sm">{tr('Client-ID (Anwendungs-ID) der App-Registrierung')}<input class={FIELD} bind:value={c.onedrive.clientId} placeholder="00000000-0000-0000-0000-000000000000" /></label>
-			<label class="grid gap-1 text-sm">{tr('Verzeichnis (Mandanten-ID) – optional')}<input class={FIELD} bind:value={c.onedrive.mandant} placeholder={tr('leer = alle Konten')} autocomplete="off" /></label>
-		</div>
-		<p class="-mt-1 {HINT}">{tr('Nur nötig, wenn die App-Registrierung auf „Nur Konten in diesem Organisationsverzeichnis“ steht (typisch für Firmen-OneDrive): „Verzeichnis-ID (Mandant)“ aus der Übersicht der App-Registrierung. Sonst leer lassen.')}</p>
-		<details class="text-sm text-white/80">
-			<summary class="cursor-pointer">{tr('So registrierst du die App bei Microsoft (einmalig, kostenlos)')}</summary>
-			<ol class="mt-2 grid list-decimal gap-1 pl-5">
-				<li>{tr('portal.azure.com → „App-Registrierungen“ → „Neue Registrierung“, Name z. B. „ViuCore“.')}</li>
-				<li>{tr('Kontotypen: „Konten in einem beliebigen Organisationsverzeichnis und persönliche Microsoft-Konten“ – oder „Nur Konten in diesem Organisationsverzeichnis“, dann oben die Verzeichnis-ID eintragen.')}</li>
-				<li>{tr('Unter „Authentifizierung“ ganz unten „Öffentliche Clientflows zulassen“ auf')} <b>{tr('Ja')}</b>.</li>
-				<li>{tr('Unter „API-Berechtigungen“: Microsoft Graph → Delegiert →')} <b>{tr('Files.ReadWrite.AppFolder')}</b> {tr('hinzufügen.')}</li>
-				<li>{tr('Die „Anwendungs-ID (Client)“ oben hier eintragen, speichern, dann „Mit OneDrive verbinden“.')}</li>
-			</ol>
-			<p class="mt-1 {HINT}">{tr('Die Sicherungen landen in OneDrive unter „Apps/ViuCore“ – ViuCore sieht nichts außerhalb dieses Ordners.')}</p>
-		</details>
-		<div class="flex flex-wrap gap-2">
-			<button class={BTN} disabled={busy || !cfg.onedrive.clientId} onclick={() => connect('onedrive')}>{connected.onedrive ? tr('Neu verbinden') : tr('Mit OneDrive verbinden')}</button>
-			{#if connected.onedrive}<button class={BTN_DANGER} disabled={busy} onclick={async () => (await post('cloudOff', 'onedrive'), await invalidateAll())}>{tr('Trennen')}</button>{/if}
-		</div>
+		{#if konten.microsoft.verbunden}
+			<p class="text-sm">{tr('Konto:')} <span class="text-mint">✓ {konten.microsoft.name && konten.microsoft.name !== 'verbunden' ? konten.microsoft.name : tr('verbunden')}</span> · <a class="text-glow underline" href="/admin/konten">{tr('Konten verwalten')}</a></p>
+			<div class="flex flex-wrap items-center gap-2 text-sm">
+				<span>{tr('Zielordner:')}</span>
+				{#if c.onedrive.ordner}<b class="font-mono">/{c.onedrive.ordner}</b>{:else}<span class="text-muted">{tr('Apps/ViuCore (Standard)')}</span>{/if}
+				<button class={BTN} disabled={busy} onclick={() => (wahl = 'onedrive')}>{tr('Ordner wählen')}</button>
+				{#if c.onedrive.ordner}<button class="text-glow underline" disabled={busy} onclick={() => standard('onedrive')}>{tr('Standard nehmen')}</button>{/if}
+			</div>
+		{:else}
+			<p class="rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-100">{tr('Kein Microsoft-Konto verbunden.')} <a class="font-semibold underline" href="/admin/konten">{tr('Jetzt unter „Konten“ verbinden')}</a></p>
+		{/if}
 	</div>
 
 	<!-- Google Drive -->
 	<div class="grid gap-3 rounded-2xl bg-white/5 p-4">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<label class="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" class="h-5 w-5 rounded border-white/30 bg-white/5 text-glow" bind:checked={c.google.on} /> {tr('Google Drive')}</label>
-			<span class="text-xs {connected.google ? 'text-mint' : 'text-muted'}">{connected.google ? 'verbunden' : tr('nicht verbunden')}{#if stat('google')} · {when(stat('google')?.at)} {stat('google')?.ok ? 'gesichert' : stat('google')?.text}{/if}</span>
+			{#if stat('google')}<span class="text-xs {stat('google')?.ok ? 'text-mint' : 'text-red-200'}">{when(stat('google')?.at)} · {stat('google')?.ok ? tr('gesichert') : stat('google')?.text}</span>{/if}
 		</div>
-		<div class="grid gap-3 sm:grid-cols-2">
-			<label class="grid gap-1 text-sm">{tr('Client-ID')}<input class={FIELD} bind:value={c.google.clientId} placeholder={tr('….apps.googleusercontent.com')} /></label>
-			<label class="grid gap-1 text-sm">{tr('Clientschlüssel')}<input type="password" class={FIELD} bind:value={secrets.googleSecret} autocomplete="off" placeholder={cfg.google.clientId ? tr('gespeichert – leer lassen zum Behalten') : ''} /></label>
-		</div>
-		<details class="text-sm text-white/80">
-			<summary class="cursor-pointer">{tr('So registrierst du die App bei Google (einmalig, kostenlos)')}</summary>
-			<ol class="mt-2 grid list-decimal gap-1 pl-5">
-				<li>{tr('console.cloud.google.com → neues Projekt „ViuCore“ → „Google Drive API“ aktivieren.')}</li>
-				<li>{tr('„OAuth-Zustimmungsbildschirm“: Extern, App-Name „ViuCore“, dein Google-Konto als Testnutzer eintragen.')}</li>
-				<li>{tr('„Anmeldedaten“ → „OAuth-Client-ID“ → Typ')} <b>{tr('„Fernseher und Geräte mit begrenzter Eingabe“')}</b>.</li>
-				<li>{tr('Client-ID und Clientschlüssel hier eintragen, speichern, dann „Mit Google verbinden“.')}</li>
-			</ol>
-			<p class="mt-1 {HINT}">{tr('ViuCore nutzt nur den Zugriff „eigene Dateien“ (drive.file) und legt den Ordner „ViuCore Sicherungen“ an – den Rest deines Drives sieht es nicht.')}</p>
-		</details>
-		<div class="flex flex-wrap gap-2">
-			<button class={BTN} disabled={busy || !cfg.google.clientId} onclick={() => connect('google')}>{connected.google ? tr('Neu verbinden') : tr('Mit Google verbinden')}</button>
-			{#if connected.google}<button class={BTN_DANGER} disabled={busy} onclick={async () => (await post('cloudOff', 'google'), await invalidateAll())}>{tr('Trennen')}</button>{/if}
-		</div>
+		{#if konten.google.verbunden}
+			<p class="text-sm">{tr('Konto:')} <span class="text-mint">✓ {konten.google.name && konten.google.name !== 'verbunden' ? konten.google.name : tr('verbunden')}</span> · <a class="text-glow underline" href="/admin/konten">{tr('Konten verwalten')}</a></p>
+			<div class="flex flex-wrap items-center gap-2 text-sm">
+				<span>{tr('Zielordner:')}</span>
+				{#if c.google.ordnerName}<b class="font-mono">/{c.google.ordnerName}</b>{:else}<span class="text-muted">{tr('ViuCore Sicherungen (Standard)')}</span>{/if}
+				<button class={BTN} disabled={busy} onclick={() => (wahl = 'google')}>{tr('Ordner wählen')}</button>
+				{#if c.google.ordnerName}<button class="text-glow underline" disabled={busy} onclick={() => standard('google')}>{tr('Standard nehmen')}</button>{/if}
+			</div>
+		{:else}
+			<p class="rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-100">{tr('Kein Google-Konto verbunden.')} <a class="font-semibold underline" href="/admin/konten">{tr('Jetzt unter „Konten“ verbinden')}</a></p>
+		{/if}
 	</div>
 
-	{#if login}
-		{@const z = login.z}
-		<GeraeteAnmeldung
-			anbieter={z === 'onedrive' ? 'Microsoft' : 'Google'}
-			url={login.url}
-			code={login.code}
-			info={login.info}
-			fehler={!!login.fehler}
-			ok={!!login.ok}
-			okText={tr('{p0} ist verbunden.', { p0: z === 'onedrive' ? 'OneDrive' : 'Google Drive' })}
-			onschliessen={() => (login = null)}
-			onneu={() => connect(z)}
-		/>
+	{#if wahl}
+		<OrdnerWahl konto={wahl === 'onedrive' ? 'microsoft' : 'google'} titel={tr('Zielordner für Sicherungen')} onwaehlen={(o) => ordnerGewaehlt(wahl!, o)} onschliessen={() => (wahl = null)} />
 	{/if}
 
 	<div class="flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">

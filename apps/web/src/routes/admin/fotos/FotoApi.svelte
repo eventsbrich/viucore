@@ -15,15 +15,14 @@
 		hasSecret = false,
 		pick = { state: 'aus' },
 		count = 0,
-		admin
-	}: { a: 'onedrive' | 'google'; cfg: ApiConfig; connected: boolean; hasSecret?: boolean; pick?: PickStatus; count?: number; admin: boolean } = $props();
+		admin,
+		konto = ''
+	}: { a: 'onedrive' | 'google'; cfg: ApiConfig; connected: boolean; hasSecret?: boolean; pick?: PickStatus; count?: number; admin: boolean; konto?: string } = $props();
 
 	let clientId = $state('');
-	let mandant = $state('');
 	let secret = $state('');
 	$effect(() => {
-		clientId = cfg[a].clientId;
-		mandant = a === 'onedrive' ? (cfg.onedrive.mandant ?? '') : '';
+		clientId = cfg.google.clientId;
 		secret = '';
 	});
 	let msg = $state('');
@@ -60,7 +59,7 @@
 	const NAME = $derived(a === 'onedrive' ? tr('Microsoft') : tr('Google'));
 
 	async function save() {
-		const r = await act('apiSave', { a, cfg: a === 'onedrive' ? { clientId, mandant } : { clientId }, secret: a === 'google' && secret ? secret : undefined });
+		const r = await act('apiSave', { a: 'google', cfg: { clientId }, secret: secret || undefined });
 		if (r) {
 			msg = tr('Gespeichert.');
 			await invalidateAll();
@@ -129,62 +128,53 @@
 	{#if !admin}
 		<p class="text-sm text-muted">{tr('Nur Admins können das einrichten.')}</p>
 	{:else}
-		<details class="rounded-xl bg-black/20 p-3 text-sm" open={!cfg[a].clientId}>
-			<summary class="cursor-pointer font-medium">{tr('Einmalig: App bei')} {NAME} {tr('registrieren')}</summary>
-			{#if a === 'onedrive'}
-				<ol class="mt-2 grid list-decimal gap-1 pl-5 text-white/80">
-					<li><a class="text-glow underline" href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noreferrer">{tr('Microsoft Entra → App-Registrierungen')}</a> {tr('→ „Neue Registrierung“, Name z. B. „ViuCore Fotos“.')}</li>
-					<li>{tr('Kontotypen: „Konten in allen Organisationsverzeichnissen und persönliche Microsoft-Konten“ – oder „Nur Konten in diesem Organisationsverzeichnis“, dann unten die „Verzeichnis-ID (Mandant)“ eintragen.')}</li>
-					<li>{tr('Unter „Authentifizierung“: „Öffentliche Clientflows zulassen“ auf')} <b>{tr('Ja')}</b>.</li>
-					<li>{tr('Unter „API-Berechtigungen“: Microsoft Graph → Delegiert →')} <span class="font-mono">{tr('Files.Read')}</span> {tr('(und')} <span class="font-mono">{tr('User.Read')}</span>).</li>
-					<li>{tr('Die „Anwendungs-ID (Client)“ hier eintragen. Ein Geheimnis braucht es nicht.')}</li>
-				</ol>
-			{:else}
-				<ol class="mt-2 grid list-decimal gap-1 pl-5 text-white/80">
-					<li><a class="text-glow underline" href="https://console.cloud.google.com/apis/library/photospicker.googleapis.com" target="_blank" rel="noreferrer">{tr('Google Cloud Console')}</a>{tr(': Projekt anlegen und die')} <b>{tr('Google Photos Picker API')}</b> {tr('aktivieren.')}</li>
-					<li>{tr('„OAuth-Zustimmungsbildschirm“ einrichten (Extern; sich selbst als Testnutzer eintragen).')}</li>
-					<li>{tr('„Anmeldedaten“ → OAuth-Client-ID → Typ')} <b>{tr('„Fernseher und Geräte mit begrenzter Eingabe“')}</b>.</li>
-					<li>{tr('Client-ID und Clientschlüssel hier eintragen.')}</li>
-				</ol>
-			{/if}
-		</details>
-		<div class="grid gap-2 sm:grid-cols-2">
-			<label class="grid gap-1 text-sm">{tr('Client-ID')}<input class={FIELD} bind:value={clientId} placeholder={a === 'onedrive' ? tr('1234abcd-…') : tr('…apps.googleusercontent.com')} autocomplete="off" /></label>
-			{#if a === 'onedrive'}
-				<label class="grid gap-1 text-sm">{tr('Verzeichnis (Mandanten-ID) – optional')}<input class={FIELD} bind:value={mandant} placeholder={tr('leer = alle Konten')} autocomplete="off" /></label>
-			{/if}
-			{#if a === 'google'}
+		{#if a === 'google'}
+			<details class="rounded-xl bg-black/20 p-3 text-sm" open={!cfg.google.clientId}>
+				<summary class="cursor-pointer font-medium">{tr('Einmalig: App bei')} {NAME} {tr('registrieren')}</summary>
+					<ol class="mt-2 grid list-decimal gap-1 pl-5 text-white/80">
+						<li><a class="text-glow underline" href="https://console.cloud.google.com/apis/library/photospicker.googleapis.com" target="_blank" rel="noreferrer">{tr('Google Cloud Console')}</a>{tr(': Projekt anlegen und die')} <b>{tr('Google Photos Picker API')}</b> {tr('aktivieren.')}</li>
+						<li>{tr('„OAuth-Zustimmungsbildschirm“ einrichten (Extern; sich selbst als Testnutzer eintragen).')}</li>
+						<li>{tr('„Anmeldedaten“ → OAuth-Client-ID → Typ')} <b>{tr('„Fernseher und Geräte mit begrenzter Eingabe“')}</b>.</li>
+						<li>{tr('Client-ID und Clientschlüssel hier eintragen.')}</li>
+					</ol>
+			</details>
+			<div class="grid gap-2 sm:grid-cols-2">
+				<label class="grid gap-1 text-sm">{tr('Client-ID')}<input class={FIELD} bind:value={clientId} placeholder={tr('…apps.googleusercontent.com')} autocomplete="off" /></label>
 				<label class="grid gap-1 text-sm">{tr('Clientschlüssel')}<input type="password" class={FIELD} bind:value={secret} placeholder={hasSecret ? tr('gespeichert – leer lassen zum Behalten') : ''} autocomplete="off" /></label>
-			{/if}
-		</div>
-		<div class="flex flex-wrap items-center gap-2">
-			<button class={BTN} disabled={busy} onclick={save}>{tr('Speichern')}</button>
-			{#if cfg[a].clientId}
-				{#if connected}
-					<span class="text-sm text-mint">{tr('✓ verbunden')}{cfg[a].konto && cfg[a].konto !== 'verbunden' ? ` als ${cfg[a].konto}` : ''}</span>
-					<button class={BTN} disabled={busy} onclick={off}>{tr('Trennen')}</button>
-				{:else}
-					<button class={BTN_PRIMARY} disabled={busy || !!login} onclick={connect}>{tr('Bei')} {NAME} {tr('anmelden')}</button>
+			</div>
+			<div class="flex flex-wrap items-center gap-2">
+				<button class={BTN} disabled={busy} onclick={save}>{tr('Speichern')}</button>
+				{#if cfg.google.clientId}
+					{#if connected}
+						<span class="text-sm text-mint">{tr('✓ verbunden')}{cfg.google.konto && cfg.google.konto !== 'verbunden' ? ` als ${cfg.google.konto}` : ''}</span>
+						<button class={BTN} disabled={busy} onclick={off}>{tr('Trennen')}</button>
+					{:else}
+						<button class={BTN_PRIMARY} disabled={busy || !!login} onclick={connect}>{tr('Bei')} {NAME} {tr('anmelden')}</button>
+					{/if}
 				{/if}
+			</div>
+			{#if login}
+				<GeraeteAnmeldung
+					anbieter={NAME}
+					url={login.url}
+					code={login.code}
+					info={login.info ?? ''}
+					fehler={!!login.fehler}
+					ok={!!login.ok}
+					okText={tr('{p0} ist verbunden.', { p0: 'Google Fotos' })}
+					onschliessen={() => {
+						clearInterval(timer);
+						login = null;
+					}}
+					onneu={connect}
+				/>
 			{/if}
-		</div>
-		{#if login}
-			<GeraeteAnmeldung
-				anbieter={NAME}
-				url={login.url}
-				code={login.code}
-				info={login.info ?? ''}
-				fehler={!!login.fehler}
-				ok={!!login.ok}
-				okText={tr('{p0} ist verbunden.', { p0: a === 'onedrive' ? 'OneDrive' : 'Google Fotos' })}
-				onschliessen={() => {
-					clearInterval(timer);
-					login = null;
-				}}
-				onneu={connect}
-			/>
-		{/if}
 
+		{:else if !connected}
+			<p class="rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-100">{tr('Kein Microsoft-Konto verbunden.')} <a class="font-semibold underline" href="/admin/konten">{tr('Jetzt unter „Konten“ verbinden')}</a></p>
+		{:else}
+			<p class="text-sm">{tr('Konto:')} <span class="text-mint">✓ {konto || tr('verbunden')}</span> · <a class="text-glow underline" href="/admin/konten">{tr('Konten verwalten')}</a></p>
+		{/if}
 		{#if connected && a === 'onedrive'}
 			<div class="grid gap-2">
 				<p class="text-sm">

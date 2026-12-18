@@ -1,5 +1,5 @@
-// Fotoquellen über die offiziellen Schnittstellen (eigene App-Registrierung, Anmeldung per Gerätecode):
-//  • OneDrive: Microsoft Graph, Recht „Files.Read“ – beliebiger Ordner oder Album, privat und geschäftlich (Microsoft 365)
+// Fotoquellen über die offiziellen Schnittstellen:
+//  • OneDrive: Microsoft Graph über das zentrale Microsoft-Konto (Verwaltung → Konten, konten.ts) – beliebiger Ordner oder Album
 //  • Google Fotos: Picker-API, Recht „photospicker.mediaitems.readonly“ – Google erlaubt seit 2025 keinen Lesezugriff
 //    auf ganze Alben mehr; man wählt die Fotos einmal in Google aus (Link/QR), ViuCore lädt sie herunter und speichert sie.
 // Tokens liegen als secret.* in der Datenbank und verlassen den Server nie.
@@ -9,30 +9,28 @@ import { join } from 'node:path';
 import { VIUCORE_DATA } from '$app/env/private';
 import { getSetting, setSetting } from './db';
 import { log } from './log';
-import { msBasis, msFehler, msMandant } from './microsoft';
+import { kontoToken, kontoVerbunden } from './konten';
 
 export type Anbieter = 'onedrive' | 'google';
 type Tokens = { access: string; refresh: string; expires: number };
-type Pending = { deviceCode: string; until: number; clientId: string; mandant: string };
+type Pending = { deviceCode: string; until: number; clientId: string };
 
-const SCOPE: Record<Anbieter, string> = {
-	onedrive: 'Files.Read offline_access User.Read',
-	google: 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly'
-};
-const TOKEN_KEY: Record<Anbieter, string> = { onedrive: 'secret.foto_onedrive', google: 'secret.foto_google' };
+// Google Fotos hat eine eigene Anmeldung (Picker-API, eigenes Recht); OneDrive nutzt das zentrale Microsoft-Konto
+const G_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
+const G_TOKEN = 'secret.foto_google';
 const GOOGLE_SECRET = 'secret.foto_google_secret';
 
 export interface ApiConfig {
-	onedrive: { clientId: string; mandant: string; ordner: string; album: string; konto: string };
+	onedrive: { ordner: string; album: string };
 	google: { clientId: string; konto: string };
 }
-const DEFAULT: ApiConfig = { onedrive: { clientId: '', mandant: '', ordner: '', album: '', konto: '' }, google: { clientId: '', konto: '' } };
+const DEFAULT: ApiConfig = { onedrive: { ordner: '', album: '' }, google: { clientId: '', konto: '' } };
 export function getApi(): ApiConfig {
 	const c = getSetting<Partial<ApiConfig>>('foto_api', {});
-	return { onedrive: { ...DEFAULT.onedrive, ...c.onedrive }, google: { ...DEFAULT.google, ...c.google } };
+	return { onedrive: { ordner: c.onedrive?.ordner ?? '', album: c.onedrive?.album ?? '' }, google: { ...DEFAULT.google, ...c.google } };
 }
 export const hasGoogleSecret = () => !!getSetting(GOOGLE_SECRET, '');
-export const apiConnected = (a: Anbieter) => !!getSetting<Tokens | null>(TOKEN_KEY[a], null)?.refresh;
+export const apiConnected = (a: Anbieter) => (a === 'onedrive' ? kontoVerbunden('microsoft') : !!getSetting<Tokens | null>(G_TOKEN, null)?.refresh);
 
 export function saveApi(c: { onedrive?: Partial<ApiConfig['onedrive']>; google?: Partial<ApiConfig['google']> }, googleSecret?: string) {
 	const cur = getApi();
@@ -40,93 +38,78 @@ export function saveApi(c: { onedrive?: Partial<ApiConfig['onedrive']>; google?:
 	const o = { ...cur.onedrive, ...c.onedrive };
 	const g = { ...cur.google, ...c.google };
 	const next: ApiConfig = {
-		onedrive: { clientId: id(o.clientId), mandant: msMandant(o.mandant), ordner: String(o.ordner ?? '').trim().replace(/^\/+|\/+$/g, '').slice(0, 300), album: id(o.album), konto: id(o.clientId) === cur.onedrive.clientId && msMandant(o.mandant) === cur.onedrive.mandant ? cur.onedrive.konto : '' },
+		onedrive: { ordner: String(o.ordner ?? '').trim().replace(/^\/+|\/+$/g, '').slice(0, 300), album: id(o.album) },
 		google: { clientId: id(g.clientId), konto: id(g.clientId) === cur.google.clientId ? cur.google.konto : '' }
 	};
-	if (next.onedrive.clientId && !/^[0-9a-f-]{36}$/i.test(next.onedrive.clientId)) throw new Error('OneDrive: die Anwendungs-ID (Client-ID) ist eine GUID, z. B. 1234abcd-…');
 	if (next.google.clientId && !/\.apps\.googleusercontent\.com$/.test(next.google.clientId)) throw new Error('Google: die Client-ID endet auf .apps.googleusercontent.com');
 	// andere Client-ID → alte Anmeldung passt nicht mehr
-	if (next.onedrive.clientId !== cur.onedrive.clientId || next.onedrive.mandant !== cur.onedrive.mandant) disconnectApi('onedrive');
 	if (next.google.clientId !== cur.google.clientId) disconnectApi('google');
 	setSetting('foto_api', next);
 	if (googleSecret !== undefined) setSetting(GOOGLE_SECRET, googleSecret.trim());
 	listCache = null;
 }
 
-// ---------- Anmeldung per Gerätecode ----------
-const pending = new Map<Anbieter, Pending>();
+// ---------- Google Fotos: Anmeldung per Gerätecode ----------
+let pending: Pending | null = null;
+const nurGoogle = (a: Anbieter) => {
+	if (a !== 'google') throw new Error('OneDrive meldest du zentral unter Verwaltung → Konten an.');
+};
 
 export async function startLogin(a: Anbieter): Promise<{ code: string; url: string }> {
-	const clientId = getApi()[a].clientId;
-	const mandant = getApi().onedrive.mandant;
+	nurGoogle(a);
+	const clientId = getApi().google.clientId;
 	if (!clientId) throw new Error('Bitte zuerst die Client-ID eintragen und speichern.');
-	const r =
-		a === 'onedrive'
-			? await fetch(msBasis(mandant) + '/devicecode', { method: 'POST', body: new URLSearchParams({ client_id: clientId, scope: SCOPE.onedrive }), signal: AbortSignal.timeout(15_000) })
-			: await fetch('https://oauth2.googleapis.com/device/code', { method: 'POST', body: new URLSearchParams({ client_id: clientId, scope: SCOPE.google }), signal: AbortSignal.timeout(15_000) });
-	const j = (await r.json().catch(() => ({}))) as { user_code?: string; device_code?: string; verification_uri?: string; verification_url?: string; expires_in?: number; error?: string; error_description?: string };
-	if (!r.ok || !j.device_code) throw new Error(a === 'onedrive' ? `Microsoft lehnt ab: ${msFehler(j, r.status)}` : `Google lehnt ab: ${String(j.error_description ?? j.error ?? r.status).split(/\s*Trace ID/)[0]}`);
-	pending.set(a, { deviceCode: j.device_code, until: Date.now() + (j.expires_in ?? 900) * 1000, clientId, mandant });
-	return { code: j.user_code ?? '', url: j.verification_uri ?? j.verification_url ?? '' };
+	const r = await fetch('https://oauth2.googleapis.com/device/code', { method: 'POST', body: new URLSearchParams({ client_id: clientId, scope: G_SCOPE }), signal: AbortSignal.timeout(15_000) });
+	const j = (await r.json().catch(() => ({}))) as { user_code?: string; device_code?: string; verification_url?: string; expires_in?: number; error?: string; error_description?: string };
+	if (!r.ok || !j.device_code) throw new Error(`Google lehnt ab: ${String(j.error_description ?? j.error ?? r.status).split(/\s*Trace ID/)[0]}`);
+	pending = { deviceCode: j.device_code, until: Date.now() + (j.expires_in ?? 900) * 1000, clientId };
+	return { code: j.user_code ?? '', url: j.verification_url ?? '' };
 }
 
 /** 'ok' | 'warten' | Fehlertext */
 export async function pollLogin(a: Anbieter): Promise<string> {
-	const p = pending.get(a);
+	nurGoogle(a);
+	const p = pending;
 	if (!p) return 'Keine Anmeldung offen.';
 	if (Date.now() > p.until) {
-		pending.delete(a);
+		pending = null;
 		return 'Der Code ist abgelaufen – bitte neu starten.';
 	}
-	const body =
-		a === 'onedrive'
-			? new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:device_code', client_id: p.clientId, device_code: p.deviceCode })
-			: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:device_code', client_id: p.clientId, client_secret: getSetting(GOOGLE_SECRET, ''), device_code: p.deviceCode });
-	const r = await fetch(a === 'onedrive' ? msBasis(p.mandant) + '/token' : 'https://oauth2.googleapis.com/token', { method: 'POST', body, signal: AbortSignal.timeout(15_000) });
+	const body = new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:device_code', client_id: p.clientId, client_secret: getSetting(GOOGLE_SECRET, ''), device_code: p.deviceCode });
+	const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', body, signal: AbortSignal.timeout(15_000) });
 	const j = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string; error_description?: string };
 	if (j.access_token && j.refresh_token) {
-		setSetting(TOKEN_KEY[a], { access: j.access_token, refresh: j.refresh_token, expires: Date.now() + (j.expires_in ?? 3600) * 1000 - 60_000 } satisfies Tokens);
-		pending.delete(a);
+		setSetting(G_TOKEN, { access: j.access_token, refresh: j.refresh_token, expires: Date.now() + (j.expires_in ?? 3600) * 1000 - 60_000 } satisfies Tokens);
+		pending = null;
 		const cfg = getApi();
-		cfg[a].konto = await kontoName(a, j.access_token).catch(() => '');
+		cfg.google.konto = 'verbunden';
 		setSetting('foto_api', cfg);
-		log.info('fotorahmen', `${a === 'onedrive' ? 'OneDrive' : 'Google Fotos'} per API verbunden`);
+		log.info('fotorahmen', 'Google Fotos per API verbunden');
 		return 'ok';
 	}
 	if (j.error === 'authorization_pending' || j.error === 'slow_down') return 'warten';
-	pending.delete(a);
-	return a === 'onedrive' ? msFehler(j, `Fehler ${r.status}`) : (j.error_description ?? j.error ?? `Fehler ${r.status}`);
-}
-
-async function kontoName(a: Anbieter, tok: string): Promise<string> {
-	if (a === 'onedrive') {
-		const r = await fetch('https://graph.microsoft.com/v1.0/me?$select=displayName', { headers: { authorization: 'Bearer ' + tok } });
-		return r.ok ? String(((await r.json()) as { displayName?: string }).displayName ?? '') : '';
-	}
-	return 'verbunden';
+	pending = null;
+	return j.error_description ?? j.error ?? `Fehler ${r.status}`;
 }
 
 export function disconnectApi(a: Anbieter) {
-	setSetting(TOKEN_KEY[a], null);
+	nurGoogle(a);
+	setSetting(G_TOKEN, null);
 	const cfg = getSetting<Partial<ApiConfig>>('foto_api', {});
-	if (cfg[a]) (cfg[a] as { konto: string }).konto = '';
+	if (cfg.google) cfg.google.konto = '';
 	setSetting('foto_api', cfg);
-	listCache = null;
 }
 
 async function token(a: Anbieter): Promise<string> {
-	const t = getSetting<Tokens | null>(TOKEN_KEY[a], null);
-	if (!t?.refresh) throw new Error(`${a === 'onedrive' ? 'OneDrive' : 'Google Fotos'}: nicht verbunden – unter Verwaltung → Fotos anmelden.`);
+	if (a === 'onedrive') return kontoToken('microsoft');
+	const t = getSetting<Tokens | null>(G_TOKEN, null);
+	if (!t?.refresh) throw new Error('Google Fotos: nicht verbunden – unter Verwaltung → Fotos anmelden.');
 	if (t.access && Date.now() < t.expires) return t.access;
-	const clientId = getApi()[a].clientId;
-	const body =
-		a === 'onedrive'
-			? new URLSearchParams({ grant_type: 'refresh_token', client_id: clientId, refresh_token: t.refresh, scope: SCOPE.onedrive })
-			: new URLSearchParams({ grant_type: 'refresh_token', client_id: clientId, client_secret: getSetting(GOOGLE_SECRET, ''), refresh_token: t.refresh });
-	const r = await fetch(a === 'onedrive' ? msBasis(getApi().onedrive.mandant) + '/token' : 'https://oauth2.googleapis.com/token', { method: 'POST', body, signal: AbortSignal.timeout(15_000) });
+	const body = new URLSearchParams({ grant_type: 'refresh_token', client_id: getApi().google.clientId, client_secret: getSetting(GOOGLE_SECRET, ''), refresh_token: t.refresh });
+	const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', body, signal: AbortSignal.timeout(15_000) });
 	const j = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; error_description?: string };
 	if (!j.access_token) throw new Error('Anmeldung abgelaufen – bitte neu verbinden (' + (j.error_description ?? r.status) + ')');
-	setSetting(TOKEN_KEY[a], { access: j.access_token, refresh: j.refresh_token ?? t.refresh, expires: Date.now() + (j.expires_in ?? 3600) * 1000 - 60_000 } satisfies Tokens);
+	setSetting(G_TOKEN, { access: j.access_token, refresh: j.refresh_token ?? t.refresh, expires: Date.now() + (j.expires_in ?? 3600) * 1000 - 60_000 } satisfies Tokens);
 	return j.access_token;
 }
 

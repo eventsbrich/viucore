@@ -12,7 +12,8 @@ import {
 } from '#lib/server/backup.ts';
 import { listDevices, sendToDevice } from '#lib/server/devices.ts';
 import { ago } from '#lib/server/status.ts';
-import { clearBackupPassword, cloudStatus, connected, decrypt, disconnect, getCloud, isEncrypted, pollDeviceLogin, saveCloud, startDeviceLogin, uploadCloud } from '#lib/server/cloudbackup.ts';
+import { clearBackupPassword, cloudStatus, connected, decrypt, getCloud, isEncrypted, saveCloud, uploadCloud } from '#lib/server/cloudbackup.ts';
+import { kontenStatus } from '#lib/server/konten.ts';
 
 export const load: PageServerLoad = async ({ url }) => {
 	const check = url.searchParams.get('pruefen') ?? '';
@@ -22,7 +23,8 @@ export const load: PageServerLoad = async ({ url }) => {
 		check: pending ? { name: check, ...summary(pending) } : null,
 		cloud: getCloud(),
 		cloudConnected: connected(),
-		cloudStatus: cloudStatus()
+		cloudStatus: cloudStatus(),
+		konten: kontenStatus()
 	};
 };
 
@@ -30,29 +32,13 @@ const jsonOf = async (request: Request) => JSON.parse(String((await request.form
 
 export const actions: Actions = {
 	cloud: async ({ request }) => {
-		const { cfg, synologyPass, googleSecret, backupPass } = await jsonOf(request);
+		const { cfg, synologyPass, backupPass } = await jsonOf(request);
 		try {
-			saveCloud(cfg, { synologyPass, googleSecret, backupPass });
+			saveCloud(cfg, { synologyPass, backupPass });
 			return { ok: 'Cloud-Sicherung gespeichert.' };
 		} catch (e) {
 			return fail(400, { error: (e as Error).message });
 		}
-	},
-	cloudLogin: async ({ request }) => {
-		const z = String(await jsonOf(request)) === 'google' ? 'google' : 'onedrive';
-		try {
-			return await startDeviceLogin(z);
-		} catch (e) {
-			return fail(400, { error: (e as Error).message });
-		}
-	},
-	cloudPoll: async ({ request }) => {
-		const z = String(await jsonOf(request)) === 'google' ? 'google' : 'onedrive';
-		return { result: await pollDeviceLogin(z) };
-	},
-	cloudOff: async ({ request }) => {
-		disconnect(String(await jsonOf(request)) === 'google' ? 'google' : 'onedrive');
-		return { ok: 'Verbindung getrennt.' };
 	},
 	cloudNoPass: async () => {
 		clearBackupPassword();
