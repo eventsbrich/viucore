@@ -21,11 +21,11 @@
   <a href="#4-tablet-on-the-wall"><b>Tablet</b></a> ·
   <a href="#8-troubleshooting"><b>Help</b></a> ·
   <a href="#11-for-developers"><b>Developers</b></a> ·
-  <a href="https://github.com/eventsbrich/viucore-install/issues"><b>Feedback</b></a>
+  <a href="https://github.com/eventsbrich/viucore/issues"><b>Feedback</b></a>
 </p>
 
 > [!NOTE]
-> **ViuCore is a beta version.** Features may still change and bugs are possible – please back up regularly (Administration → Backup) and [report problems or wishes here](https://github.com/eventsbrich/viucore-install/issues).
+> **ViuCore is a beta version.** Features may still change and bugs are possible – please back up regularly (Administration → Backup) and [report problems or wishes here](https://github.com/eventsbrich/viucore/issues).
 >
 > The interface is currently being translated: the installer speaks English, the screenshots below still show the German interface.
 
@@ -309,7 +309,7 @@ Under **Administration → HTTPS** you switch on an encrypted connection in your
 | Tablet shows no code | Is the tablet in the same network as ViuCore (not the guest Wi-Fi)? Otherwise open `http://<computer>:8080/d` in the browser |
 | ViuCore does not respond | check the log: `cd ~/viucore && docker compose logs viucore` |
 
-Not listed? [Report a problem](https://github.com/eventsbrich/viucore-install/issues/new?title=%5BFehler%5D%20&labels=fehler) – or in ViuCore under *Administration → Feedback & wishes*.
+Not listed? [Report a problem](https://github.com/eventsbrich/viucore/issues/new?title=%5BFehler%5D%20&labels=fehler) – or in ViuCore under *Administration → Feedback & wishes*.
 
 ---
 
@@ -327,7 +327,7 @@ Best download a backup under *Administration → Backup* first.
 ## 10. License, feedback and support
 
 - **License:** ViuCore is free software and free of charge – **GNU Affero General Public License v3.0 or later** (AGPL-3.0-or-later), see [LICENSE](LICENSE). No license key, no trial period, any number of tablets. If you distribute a modified version or offer it over a network, you must publish its source code as well. Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- **Feedback & wishes:** in ViuCore under *Administration → Feedback & wishes* or directly [here on GitHub](https://github.com/eventsbrich/viucore-install/issues). Vote for wishes with 👍.
+- **Feedback & wishes:** in ViuCore under *Administration → Feedback & wishes* or directly [here on GitHub](https://github.com/eventsbrich/viucore/issues). Vote for wishes with 👍.
 - **Found a security issue?** Please don't post it publicly – e-mail events@brich.me, details in [SECURITY.md](SECURITY.md).
 
 ---
@@ -368,7 +368,7 @@ Tech: SvelteKit, Svelte 5, Tailwind 4, `node:sqlite` (no native dependencies), H
 
 ### Contributing
 
-Bugs and wishes are welcome as an [issue](https://github.com/eventsbrich/viucore-install/issues), changes as a pull request. Contributions are licensed under the same license (AGPL-3.0-or-later).
+Bugs and wishes are welcome as an [issue](https://github.com/eventsbrich/viucore/issues), changes as a pull request. Contributions are licensed under the same license (AGPL-3.0-or-later).
 
 <p align="center"><sub>Copyright © 2026 Dennis Brich</sub></p>
 

@@ -1,8 +1,8 @@
-// Feedback und Wünsche: öffentliche GitHub-Issues im Installer-Repo – ohne Token.
+// Feedback und Wünsche: öffentliche GitHub-Issues im ViuCore-Repo – ohne Token.
 // Lesen über die öffentliche GitHub-API (60 Abrufe/Stunde je Adresse → 10 Minuten zwischengespeichert).
 // Schreiben macht der Browser: vorausgefülltes Issue auf GitHub (eigenes GitHub-Konto) oder eine E-Mail.
 
-export const FEEDBACK_REPO = 'eventsbrich/viucore-install';
+export const FEEDBACK_REPO = 'eventsbrich/viucore';
 export const FEEDBACK_MAIL = 'events@brich.me';
 
 export const FEEDBACK_KINDS = {

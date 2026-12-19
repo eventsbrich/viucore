@@ -4,7 +4,7 @@ Danke für dein Interesse! ViuCore ist freie Software unter der [GNU AGPL-3.0-or
 
 ## Fehler und Wünsche
 
-- **Als Nutzer:** bitte im [Installations-Repository](https://github.com/eventsbrich/viucore-install/issues) oder in ViuCore unter *Verwaltung → Feedback & Wünsche*.
+- **Als Nutzer:** bitte als [Issue hier im Repository](https://github.com/eventsbrich/viucore/issues) oder in ViuCore unter *Verwaltung → Feedback & Wünsche*.
 - **Sicherheitslücken** nie öffentlich – siehe [SECURITY.md](SECURITY.md).
 
 ## Code beitragen
@@ -31,4 +31,4 @@ Danke für dein Interesse! ViuCore ist freie Software unter der [GNU AGPL-3.0-or
 
 ## Contributing (English)
 
-Bugs and wishes: [viucore-install issues](https://github.com/eventsbrich/viucore-install/issues). Security issues: see [SECURITY.md](SECURITY.md), never in public. Pull requests are welcome – run `npm run check` in `apps/web` first. Contributions are licensed under AGPL-3.0-or-later.
+Bugs and wishes: [issues](https://github.com/eventsbrich/viucore/issues). Security issues: see [SECURITY.md](SECURITY.md), never in public. Pull requests are welcome – run `npm run check` in `apps/web` first. Contributions are licensed under AGPL-3.0-or-later.

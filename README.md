@@ -21,11 +21,11 @@
   <a href="#4-tablet-an-die-wand"><b>Tablet</b></a> ·
   <a href="#8-hilfe-bei-problemen"><b>Hilfe</b></a> ·
   <a href="#11-für-entwickler"><b>Entwickler</b></a> ·
-  <a href="https://github.com/eventsbrich/viucore-install/issues"><b>Feedback</b></a>
+  <a href="https://github.com/eventsbrich/viucore/issues"><b>Feedback</b></a>
 </p>
 
 > [!NOTE]
-> **ViuCore ist eine Beta-Version.** Funktionen können sich noch ändern, Fehler sind möglich – bitte regelmäßig sichern (Verwaltung → Sicherung) und Probleme oder Wünsche [hier melden](https://github.com/eventsbrich/viucore-install/issues).
+> **ViuCore ist eine Beta-Version.** Funktionen können sich noch ändern, Fehler sind möglich – bitte regelmäßig sichern (Verwaltung → Sicherung) und Probleme oder Wünsche [hier melden](https://github.com/eventsbrich/viucore/issues).
 
 ---
 
@@ -312,7 +312,7 @@ Unter **Verwaltung → HTTPS** schaltest du eine verschlüsselte Verbindung im H
 | Tablet zeigt keinen Code | Tablet im selben Netz wie ViuCore (nicht im Gast-WLAN)? Sonst im Browser `http://<rechner>:8080/d` öffnen |
 | ViuCore antwortet nicht | Protokoll ansehen: `cd ~/viucore && docker compose logs viucore` |
 
-Nicht dabei? [Problem melden](https://github.com/eventsbrich/viucore-install/issues/new?title=%5BFehler%5D%20&labels=fehler) – oder in ViuCore unter *Verwaltung → Feedback & Wünsche*.
+Nicht dabei? [Problem melden](https://github.com/eventsbrich/viucore/issues/new?title=%5BFehler%5D%20&labels=fehler) – oder in ViuCore unter *Verwaltung → Feedback & Wünsche*.
 
 ---
 
@@ -330,7 +330,7 @@ Vorher am besten unter *Verwaltung → Sicherung* eine Sicherung herunterladen.
 ## 10. Lizenz, Feedback und Unterstützung
 
 - **Lizenz:** ViuCore ist freie Software und kostenlos – **GNU Affero General Public License v3.0 oder später** (AGPL-3.0-or-later), siehe [LICENSE](LICENSE) und die deutsche Kurzfassung [LIZENZ.md](LIZENZ.md). Kein Lizenzschlüssel, keine Testphase, beliebig viele Tablets. Wer eine veränderte Fassung weitergibt oder über das Netzwerk anbietet, muss deren Quelltext ebenfalls offenlegen. Bausteine Dritter: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- **Feedback & Wünsche:** in ViuCore unter *Verwaltung → Feedback & Wünsche* oder direkt [hier auf GitHub](https://github.com/eventsbrich/viucore-install/issues). Für Wünsche mit 👍 abstimmen.
+- **Feedback & Wünsche:** in ViuCore unter *Verwaltung → Feedback & Wünsche* oder direkt [hier auf GitHub](https://github.com/eventsbrich/viucore/issues). Für Wünsche mit 👍 abstimmen.
 - **Sicherheitslücke gefunden?** Bitte nicht öffentlich, sondern per E-Mail an events@brich.me – Details in [SECURITY.md](SECURITY.md). Sicherheitskonzept (ISO/IEC 27001, NIS-2): [docs/SICHERHEIT.md](docs/SICHERHEIT.md).
 
 ---
@@ -387,7 +387,7 @@ docker compose --profile n8n up -d       # n8n      → Port 5678
 
 ### Mitmachen
 
-Fehler und Wünsche gern als [Issue](https://github.com/eventsbrich/viucore-install/issues), Änderungen als Pull-Request. Beiträge stehen unter derselben Lizenz (AGPL-3.0-or-later).
+Fehler und Wünsche gern als [Issue](https://github.com/eventsbrich/viucore/issues), Änderungen als Pull-Request. Beiträge stehen unter derselben Lizenz (AGPL-3.0-or-later).
 
 <p align="center"><sub>Copyright © 2026 Dennis Brich</sub></p>
 
