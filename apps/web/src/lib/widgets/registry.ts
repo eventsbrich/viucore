@@ -588,7 +588,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		fields: [
 			{ key: 'quelle', label: 'Fotos aus', kind: 'select', options: opt(['viucore', 'ViuCore-Album (Verwaltung → Fotos)'], ['immich', 'Immich-Album'], ['synology', 'Synology Photos'], ['google', 'Google Fotos'], ['onedrive', 'OneDrive']) },
 			{ key: 'ansicht', label: 'Ansicht', kind: 'select', options: opt(['vollbild', 'Vollbild'], ['karussell', 'Karussell'], ['stapel', 'Fotostapel (Sofortbilder)'], ['collage', 'Collage (3 Bilder)'], ['pinnwand', 'Pinnwand (ein Foto wird groß)']) },
-			{ key: 'wand', label: 'Pinnwand', kind: 'select', options: opt(['kork', 'Kork'], ['hell', 'Hell (Stoff)'], ['dunkel', 'Dunkel (Filz)']), show: (p) => p.ansicht === 'pinnwand' },
+			{ key: 'wand', label: 'Pinnwand', kind: 'select', options: opt(['kork', 'Kork'], ['hell', 'Hell (Stoff)'], ['dunkel', 'Dunkel (Filz)'], ['transparent', 'Durchsichtig (Seitenhintergrund)']), show: (p) => p.ansicht === 'pinnwand' },
 			{ key: 'gross', label: 'Groß zeigen für', kind: 'select', options: opt(['8', '8 Sekunden'], ['15', '15 Sekunden'], ['30', '30 Sekunden'], ['60', '1 Minute']), show: (p) => p.ansicht === 'pinnwand' },
 			{ key: 'pause', label: 'Pause dazwischen', kind: 'select', options: opt(['3', '3 Sekunden'], ['6', '6 Sekunden'], ['15', '15 Sekunden'], ['30', '30 Sekunden']), show: (p) => p.ansicht === 'pinnwand' },
 			{ key: 'notizen', label: 'Notizen unter den Fotos', kind: 'select', options: opt(['ja', 'Ja (Verwaltung → Fotos → Notizen)'], ['nein', 'Nein']), show: (p) => p.ansicht === 'pinnwand' || p.ansicht === 'stapel' },

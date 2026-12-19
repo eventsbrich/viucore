@@ -170,6 +170,7 @@ export const EN_ADMIN3: Record<string, string> = {
 	"1 Minute": "1 minute",
 	"3 Minuten": "3 minutes",
 	"Höchstens alle": "At most every",
+	"Durchsichtig (Seitenhintergrund)": "Transparent (page background)",
 	"Bekannte Zustände dieser Entität – antippen übernimmt:": "Known states of this entity – tap to use:",
 	"{n}× in den letzten 14 Tagen": "{n}× in the last 14 days",
 	"mögliche Option": "possible option",

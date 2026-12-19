@@ -115,17 +115,56 @@
 	}
 	const dreh = (k: number) => ((k * 47) % 11) - 5;
 	const versatz = (k: number, m: number) => (((k * m) % 7) - 3) * 0.6;
-	/** Platz einer Karte: lockeres Raster mit Zufallsversatz, letzte Reihe mittig */
-	function platz(i: number, k: number, nr: number) {
-		const cols = k <= 3 ? k : k <= 6 ? 3 : k <= 8 ? 4 : 5;
-		const rows = Math.ceil(k / cols);
-		const r = Math.floor(i / cols);
-		const inReihe = r === rows - 1 ? k - r * cols : cols;
-		const c = i % cols;
-		const x = ((c + 0.5 + (cols - inReihe) / 2) / cols) * 100 + (((nr * 17) % 9) - 4) * 0.55;
-		const y = ((r + 0.5) / rows) * 100 + (((nr * 23) % 9) - 4) * 0.7;
-		const w = `min(${(76 / cols).toFixed(2)}cqw, ${(72 / rows / 1.1).toFixed(2)}cqh)`;
-		return { x, y, w, r: ((nr * 29) % 13) - 6 };
+	// Ecke oben rechts für Hinweise (Ereignisse) freihalten: dort stehen bis zu ~3 Meldungen, 380 px breit, 20 px Rand
+	const FREI_B = 420;
+	const FREI_H = 330;
+	let frei = $state({ w: 0, h: 0 });
+	function freiMessen() {
+		if (!brettEl) return;
+		const r = brettEl.getBoundingClientRect();
+		if (!r.width || !r.height) return;
+		const w = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, innerWidth - FREI_B)) / r.width;
+		const h = Math.max(0, Math.min(r.bottom, FREI_H) - Math.max(r.top, 0)) / r.height;
+		const neu = w > 0 && h > 0 ? { w: Math.min(0.6, w), h: Math.min(0.6, h) } : { w: 0, h: 0 };
+		if (Math.abs(neu.w - frei.w) > 0.01 || Math.abs(neu.h - frei.h) > 0.01) frei = neu;
+	}
+	$effect(() => {
+		const el = brettEl;
+		if (!el) return;
+		freiMessen();
+		const ro = new ResizeObserver(freiMessen);
+		ro.observe(el);
+		addEventListener('resize', freiMessen);
+		return () => (ro.disconnect(), removeEventListener('resize', freiMessen));
+	});
+	const spalten = (m: number) => (m <= 3 ? m : m <= 6 ? 3 : m <= 8 ? 4 : 5);
+	/** Plätze im lockeren Raster; Zellen in der freien Ecke bleiben leer, sonst letzte Reihe mittig */
+	let plaetze = $derived.by(() => {
+		const k = brett.length;
+		if (!k) return [] as { x: number; y: number; w: string }[];
+		for (let m = k; m < k + 12; m++) {
+			const cols = spalten(m);
+			const rows = Math.ceil(m / cols);
+			const zellen: { c: number; r: number }[] = [];
+			for (let r = 0; r < rows; r++)
+				for (let c = 0; c < cols; c++) {
+					const imFrei = frei.w > 0 && (c + 1) / cols > 1 - frei.w + 0.02 && r / rows < frei.h - 0.02;
+					if (!imFrei) zellen.push({ c, r });
+				}
+			if (zellen.length < k) continue;
+			const w = `min(${(76 / cols).toFixed(2)}cqw, ${(72 / rows / 1.1).toFixed(2)}cqh)`;
+			return zellen.slice(0, k).map(({ c, r }) => {
+				// ohne freie Ecke: letzte, unvollständige Reihe mittig
+				const inReihe = !frei.w && r === rows - 1 ? k - r * cols : cols;
+				return { x: ((c + 0.5 + (cols - inReihe) / 2) / cols) * 100, y: ((r + 0.5) / rows) * 100, w };
+			});
+		}
+		return [];
+	});
+	/** Platz einer Karte mit kleinem Zufallsversatz und Drehung */
+	function platz(i: number, _k: number, nr: number) {
+		const p = plaetze[i] ?? { x: 50, y: 50, w: '20cqw' };
+		return { x: p.x + (((nr * 17) % 9) - 4) * 0.55, y: p.y + (((nr * 23) % 9) - 4) * 0.7, w: p.w, r: ((nr * 29) % 13) - 6 };
 	}
 	const PINS = ['#e5484d', '#3e8ed0', '#f5c542', '#46a758', '#f0f0f0'];
 	let letzte = -1;
@@ -145,10 +184,11 @@
 			if (!grossEl || !brettEl) continue;
 			// FLIP: große Karte startet genau auf der kleinen und fliegt in die Mitte
 			const br = brettEl.getBoundingClientRect();
+			const mr = (grossEl.parentElement ?? brettEl).getBoundingClientRect(); // Mitte, in die die Karte fliegt
 			const cr = el.getBoundingClientRect();
 			const skal = br.width / brettEl.offsetWidth || 1;
-			const dx = (cr.left + cr.width / 2 - (br.left + br.width / 2)) / skal;
-			const dy = (cr.top + cr.height / 2 - (br.top + br.height / 2)) / skal;
+			const dx = (cr.left + cr.width / 2 - (mr.left + mr.width / 2)) / skal;
+			const dy = (cr.top + cr.height / 2 - (mr.top + mr.height / 2)) / skal;
 			zoom.from = `translate(${dx}px, ${dy}px) rotate(${platz(i, brett.length, b.n).r}deg) scale(${el.offsetWidth / Math.max(1, grossEl.offsetWidth)})`;
 			await tick();
 			void grossEl.offsetWidth; // Startzustand übernehmen, bevor die Bewegung beginnt
@@ -244,7 +284,7 @@
 	{#if unscharf}<img {src} alt="" class="bg" />{/if}
 {/snippet}
 
-<div class="fr relative h-full w-full overflow-hidden {rahmen === 'ja' ? 'rounded-[22px]' : ''}">
+<div class="fr relative h-full w-full overflow-hidden {rahmen === 'ja' ? 'rounded-[22px]' : ''}" class:durchsichtig={ansicht === 'pinnwand' && wand === 'transparent'}>
 	{#if ansicht === 'pinnwand'}
 		<div class="brett wand-{wand} absolute inset-0" bind:this={brettEl}>
 			{#each brett as b, i (b.n)}
@@ -260,9 +300,10 @@
 		</div>
 		{#if zoom}
 			<div class="pointer-events-none absolute inset-0 z-40 bg-black/55 transition-opacity duration-700" style="opacity:{zoom.phase === 'offen' ? 1 : 0}"></div>
-			<div class="pointer-events-none absolute inset-0 z-50 grid place-items-center">
+			<!-- großes Foto links neben der freien Ecke, damit Hinweise oben rechts lesbar bleiben -->
+			<div class="pointer-events-none absolute inset-0 z-50 grid place-items-center" style="right:{frei.w * 100}%">
 				<div bind:this={grossEl} class="polaroid gross-karte" style="transform:{zoom.phase === 'offen' ? 'rotate(-1.5deg)' : zoom.from};transition:{zoom.phase === 'start' ? 'none' : 'transform .95s cubic-bezier(.2,.8,.2,1)'}">
-					<img src={zoom.b.src} alt="" class="block max-h-[68cqh] max-w-[80cqw]" />
+					<img src={zoom.b.src} alt="" class="block max-h-[68cqh]" style="max-width:{((1 - frei.w) * (frei.w ? 88 : 80)).toFixed(1)}cqw" />
 					<p class="hand">{notiz(zoom.b.src)}</p>
 				</div>
 			</div>
@@ -479,6 +520,10 @@
 			inset 0 0 0 1.4cqh #6e4b2a,
 			inset 0 0 0 1.8cqh #5a3b1f,
 			inset 0 0 5cqh rgba(0, 0, 0, 0.45);
+	}
+	/* durchsichtig: Seitenhintergrund bleibt sichtbar, nur die Polaroids liegen darauf */
+	.fr.durchsichtig {
+		background: none;
 	}
 	.brett.wand-hell {
 		background-color: #ece8e1;
