@@ -2,6 +2,7 @@
 	import { t as tr } from '#lib/i18n.svelte.ts';
 	// Regeln im Wächter: Wenn (Tür, Schalter, Bewegung, Wert …) → Dann (schalten, Meldung) → nach x Minuten wieder aus
 	import EntityPicker from '#lib/editor/EntityPicker.svelte';
+	import ZustandWahl from '#lib/editor/ZustandWahl.svelte';
 	import { PANEL, BTN, BTN_PRIMARY, BTN_DANGER, FIELD, SELECT, HINT } from '#lib/admin/ui.ts';
 	import { AKTIONEN, VORLAGEN, bedingungen, beschreibung, blankRegel, type Regel } from '#lib/regeln.ts';
 
@@ -91,6 +92,7 @@
 				<select class={SELECT} bind:value={edit.wenn.bed} aria-label={tr('Bedingung')}>{#each bedListe as b (b.value)}<option value={b.value}>{tr(b.label ?? '')}</option>{/each}</select>
 				{#if mitWert}<input class={FIELD} bind:value={edit.wenn.wert} placeholder={edit.wenn.bed === 'gleich' ? tr('Zustand, z. B. on') : tr('Zahl, z. B. 25')} aria-label={tr('Wert')} />{/if}
 			</div>
+			{#if edit.wenn.bed === 'gleich'}<ZustandWahl entity={edit.wenn.entity} value={edit.wenn.wert} onpick={(v) => edit && (edit.wenn.wert = v)} />{/if}
 			{#if edit.wenn.bed !== 'aendert'}
 				<label class="flex flex-wrap items-center gap-2 text-sm">
 					{tr('erst auslösen, wenn das')}
@@ -108,6 +110,7 @@
 						{#if z.bed === 'ueber' || z.bed === 'unter' || z.bed === 'gleich'}<input class={FIELD} bind:value={z.wert} placeholder={z.bed === 'gleich' ? tr('Zustand, z. B. on') : tr('Zahl, z. B. 25')} aria-label={tr('Wert')} />{:else}<span></span>{/if}
 						<button type="button" class={BTN_DANGER} onclick={() => edit && (edit.auch = edit.auch.filter((_, j) => j !== i))}>{tr('Entfernen')}</button>
 					</div>
+					{#if z.bed === 'gleich'}<ZustandWahl entity={z.entity} value={z.wert} onpick={(v) => (z.wert = v)} />{/if}
 				</div>
 			{/each}
 			<div>

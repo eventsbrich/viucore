@@ -6,6 +6,7 @@
 	import type { PageProps } from './$types';
 	import Head from '#lib/admin/Head.svelte';
 	import EntityPicker from '#lib/editor/EntityPicker.svelte';
+	import ZustandWahl from '#lib/editor/ZustandWahl.svelte';
 	import { PANEL, BTN, BTN_PRIMARY, BTN_DANGER, FIELD, SELECT, HINT } from '#lib/admin/ui.ts';
 	import { OPS, TEMPLATES, blankRule, stateHints, type EventRule } from '#lib/ereignisse.ts';
 
@@ -109,8 +110,8 @@
 					<input class={FIELD} bind:value={edit.value} placeholder={edit.op === 'wird' ? tr('Zustand, z. B. on') : tr('Zahl, z. B. 5')} aria-label={tr('Wert')} inputmode={edit.op === 'wird' ? 'text' : 'decimal'} />
 				{/if}
 			</div>
-			{#if edit.op === 'wird' && hints.length}
-				<div class="flex flex-wrap gap-2">{#each hints as h (h.value)}<button type="button" class="min-h-11 rounded-xl px-3 text-sm {edit.value === h.value ? 'bg-glow text-night' : 'bg-white/10'}" onclick={() => edit && (edit.value = h.value)}>{tr(h.label ?? '')} <code class="opacity-60">{h.value}</code></button>{/each}</div>
+			{#if edit.op === 'wird'}
+				<ZustandWahl entity={edit.entity} value={edit.value} hinweise={hints} onpick={(v) => edit && (edit.value = v)} />
 			{/if}
 			<p class={HINT}>{tr('Klingel-Taster liefern oft ein „event.…“ oder „binary_sensor.…“ – dafür „ändert sich“ bzw. „wird zu on“. Für die Waschmaschine die Leistung nehmen: „fällt unter 5“ (Watt).')}</p>
 		</fieldset>
@@ -147,9 +148,7 @@
 			<legend class="mb-1 text-sm">{tr('Ausblenden, sobald … (optional)')}</legend>
 			<EntityPicker value={edit.untilEntity || edit.entity} domains={[]} onpick={(id) => edit && (edit.untilEntity = id === edit.entity ? '' : id)} />
 			<input class={FIELD} bind:value={edit.untilState} placeholder={tr('Zustand, z. B. closed – leer = nicht an einen Zustand gebunden')} aria-label={tr('Zustand zum Ausblenden')} />
-			{#if untilHints.length}
-				<div class="flex flex-wrap gap-2">{#each untilHints as h (h.value)}<button type="button" class="min-h-11 rounded-xl px-3 text-sm {edit.untilState === h.value ? 'bg-glow text-night' : 'bg-white/10'}" onclick={() => edit && (edit.untilState = edit.untilState === h.value ? '' : h.value)}>{tr(h.label ?? '')} <code class="opacity-60">{h.value}</code></button>{/each}</div>
-			{/if}
+			<ZustandWahl entity={edit.untilEntity || edit.entity} value={edit.untilState ?? ''} hinweise={untilHints} abwaehlbar onpick={(v) => edit && (edit.untilState = v)} />
 			<p class={HINT}>{tr('Zusätzlich zu Zeit und Antippen: Hat die Entität diesen Zustand, verschwindet das Ereignis auf den Tablets – z. B. „Garage offen“ bis das Tor „closed“ meldet. Mit „bis zum Antippen“ bleibt es sonst stehen.')}</p>
 		</fieldset>
 		<div class="flex flex-wrap gap-x-6 gap-y-1">
