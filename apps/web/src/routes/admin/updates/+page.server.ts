@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { checkForUpdate, getUpdateSettings, helperStatus, requestUpdate, resetCheck, saveUpdateSettings, setToken, updateInfo, validImage, validVersion } from '#lib/server/updates.ts';
+import { checkForUpdate, getUpdateSettings, helperStatus, requestUpdate, resetCheck, saveUpdateSettings, setToken, updateInfo, validVersion } from '#lib/server/updates.ts';
 import { markdown } from '#lib/markdown.ts';
 import { statistikInfo, statistikWaehlen } from '#lib/server/statistik.ts';
 
@@ -23,14 +23,10 @@ export const actions: Actions = {
 	},
 	settings: async ({ request }) => {
 		const f = await request.formData();
-		const str = (k: string) => String(f.get(k) ?? '').trim();
-		const image = str('image').toLowerCase().replace(/^https?:\/\//, '').replace(/:latest$/, '');
-		if (!validImage(image)) return fail(400, { error: 'Update-Quelle im Format registry.example.com/name, z. B. ghcr.io/eventsbrich/viucore.' });
 		const before = getUpdateSettings();
-		const s = { auto: f.get('auto') === 'ja', channel: (f.get('channel') === 'beta' ? 'beta' : 'stable') as 'beta' | 'stable', image, user: str('user').slice(0, 80) };
+		const s = { auto: f.get('auto') === 'ja', channel: (f.get('channel') === 'beta' ? 'beta' : 'stable') as 'beta' | 'stable', image: before.image, user: '' };
 		saveUpdateSettings(s);
-		if (f.get('removeToken') === 'ja') setToken(null);
-		else if (str('token')) setToken(str('token').slice(0, 400));
+		setToken(null); // früher gespeicherter Token wird nicht mehr gebraucht (Image ist öffentlich)
 		if (before.image !== s.image || before.channel !== s.channel) resetCheck();
 		await checkForUpdate();
 		const u = updateInfo();

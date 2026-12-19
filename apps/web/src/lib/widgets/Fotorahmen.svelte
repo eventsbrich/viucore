@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { t as tr, gebiet } from '#lib/i18n.svelte.ts';
 	// Fotorahmen: Fotos aus dem ViuCore-Album, Immich, Synology, Google Fotos oder OneDrive – ideal als Bildschirmschoner-Seite.
-	// Ansichten: Vollbild, Karussell, Fotostapel, Collage. Standard: ganzes Bild auf unscharfem Hintergrund (nichts abgeschnitten).
+	// Ansichten: Vollbild, Karussell, Fotostapel, Collage, Pinnwand. Standard: ganzes Bild auf unscharfem Hintergrund (nichts abgeschnitten).
 	// Animationen nur über transform/opacity (flüssig auf älteren Tablets); Unschärfe nur als statischer Filter, nie backdrop-filter.
-	import { onMount } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 
 	let {
@@ -15,8 +15,26 @@
 		effekt = 'kenburns',
 		reihenfolge = 'zufall',
 		uhr = 'ja',
-		rahmen = 'nein'
-	}: { quelle?: string; intervall?: string; ansicht?: string; einpassen?: string; hintergrund?: string; effekt?: string; reihenfolge?: string; uhr?: string; rahmen?: string } = $props();
+		rahmen = 'nein',
+		wand = 'kork',
+		gross = '15',
+		pause = '6',
+		notizen = 'ja'
+	}: {
+		quelle?: string;
+		intervall?: string;
+		ansicht?: string;
+		einpassen?: string;
+		hintergrund?: string;
+		effekt?: string;
+		reihenfolge?: string;
+		uhr?: string;
+		rahmen?: string;
+		wand?: string;
+		gross?: string;
+		pause?: string;
+		notizen?: string;
+	} = $props();
 
 	type Bild = { src: string; n: number };
 	let items = $state<string[]>([]);
@@ -28,6 +46,8 @@
 	let vorschau = $state<Bild | null>(null);
 	let failed = $state(false);
 	let hinweis = $state('');
+	let notizText = $state<Record<string, string>>({});
+	let schrift = $state('');
 	let now = $state(new Date());
 
 	const shuffle = (k: number) => {
@@ -44,12 +64,17 @@
 			img.onload = img.onerror = () => ok();
 			img.src = src;
 		});
-	function naechsteQuelle(): string {
-		if (pos >= order.length) {
-			order = reihenfolge === 'zufall' ? shuffle(items.length) : [...items.keys()];
-			pos = 0;
+	const warte = (ms: number) => new Promise((r) => setTimeout(r, ms));
+	function naechsteQuelle(ohne: Set<string> = new Set()): string {
+		for (let v = 0; v <= items.length; v++) {
+			if (pos >= order.length) {
+				order = reihenfolge === 'zufall' ? shuffle(items.length) : [...items.keys()];
+				pos = 0;
+			}
+			const s = items[order[pos++]];
+			if (!ohne.has(s)) return s;
 		}
-		return items[order[pos++]];
+		return items[0];
 	}
 	let vorschauBereit: Promise<void> = Promise.resolve();
 	function vorbereiten() {
@@ -67,23 +92,105 @@
 		vorschau = null;
 		vorbereiten();
 	}
+
+	// ---------- Pinnwand ----------
+	const MAX_BRETT = 15;
+	let brett = $state<Bild[]>([]);
+	let zoom = $state<{ i: number; b: Bild; from: string; phase: 'start' | 'offen' | 'zu' } | null>(null);
+	let brettEl = $state<HTMLDivElement>();
+	let grossEl = $state<HTMLDivElement>();
+	let karteEls = $state<HTMLElement[]>([]);
+	function brettAktualisieren() {
+		const k = Math.min(items.length, MAX_BRETT);
+		const da = new Set(items);
+		// verschwundene Fotos ersetzen, fehlende Plätze auffüllen, überzählige entfernen
+		const neu = brett.filter((b) => da.has(b.src)).slice(0, k);
+		const belegt = new Set(neu.map((b) => b.src));
+		while (neu.length < k) {
+			const s = naechsteQuelle(belegt);
+			belegt.add(s);
+			neu.push({ src: s, n: ++n });
+		}
+		brett = neu;
+	}
+	const dreh = (k: number) => ((k * 47) % 11) - 5;
+	const versatz = (k: number, m: number) => (((k * m) % 7) - 3) * 0.6;
+	/** Platz einer Karte: lockeres Raster mit Zufallsversatz, letzte Reihe mittig */
+	function platz(i: number, k: number, nr: number) {
+		const cols = k <= 3 ? k : k <= 6 ? 3 : k <= 8 ? 4 : 5;
+		const rows = Math.ceil(k / cols);
+		const r = Math.floor(i / cols);
+		const inReihe = r === rows - 1 ? k - r * cols : cols;
+		const c = i % cols;
+		const x = ((c + 0.5 + (cols - inReihe) / 2) / cols) * 100 + (((nr * 17) % 9) - 4) * 0.55;
+		const y = ((r + 0.5) / rows) * 100 + (((nr * 23) % 9) - 4) * 0.7;
+		const w = `min(${(76 / cols).toFixed(2)}cqw, ${(72 / rows / 1.1).toFixed(2)}cqh)`;
+		return { x, y, w, r: ((nr * 29) % 13) - 6 };
+	}
+	const PINS = ['#e5484d', '#3e8ed0', '#f5c542', '#46a758', '#f0f0f0'];
+	let letzte = -1;
+	async function zyklus(lebt: () => boolean) {
+		while (lebt()) {
+			await warte(Math.max(3, Number(pause) || 6) * 1000);
+			if (!lebt() || !brett.length || !brettEl) continue;
+			let i = Math.floor(Math.random() * brett.length);
+			if (brett.length > 1 && i === letzte) i = (i + 1) % brett.length;
+			letzte = i;
+			const b = brett[i];
+			await laden(b.src);
+			const el = karteEls[i];
+			if (!lebt() || !el || brett[i] !== b) continue;
+			zoom = { i, b, from: 'scale(0.2)', phase: 'start' };
+			await tick();
+			if (!grossEl || !brettEl) continue;
+			// FLIP: große Karte startet genau auf der kleinen und fliegt in die Mitte
+			const br = brettEl.getBoundingClientRect();
+			const cr = el.getBoundingClientRect();
+			const skal = br.width / brettEl.offsetWidth || 1;
+			const dx = (cr.left + cr.width / 2 - (br.left + br.width / 2)) / skal;
+			const dy = (cr.top + cr.height / 2 - (br.top + br.height / 2)) / skal;
+			zoom.from = `translate(${dx}px, ${dy}px) rotate(${platz(i, brett.length, b.n).r}deg) scale(${el.offsetWidth / Math.max(1, grossEl.offsetWidth)})`;
+			await tick();
+			void grossEl.offsetWidth; // Startzustand übernehmen, bevor die Bewegung beginnt
+			await new Promise((r) => requestAnimationFrame(() => r(null)));
+			zoom.phase = 'offen';
+			await warte(Math.max(5, Number(gross) || 15) * 1000);
+			if (!zoom) continue;
+			zoom.phase = 'zu';
+			await warte(950);
+			// mehr Fotos als Plätze → diese Karte bekommt ein neues Foto
+			if (items.length > brett.length && brett[i] === b) {
+				const s = naechsteQuelle(new Set(brett.map((x) => x.src)));
+				brett[i] = { src: s, n: ++n };
+			}
+			zoom = null;
+		}
+	}
+
 	async function load() {
 		try {
-			const r = await fetch('/api/fotorahmen?quelle=' + encodeURIComponent(quelle));
+			const mitSchrift = ansicht === 'pinnwand' || ansicht === 'stapel';
+			const r = await fetch('/api/fotorahmen?quelle=' + encodeURIComponent(quelle) + (mitSchrift ? '&schrift=1' : ''));
 			if (!r.ok) throw new Error();
-			const j = (await r.json()) as { items: string[]; hinweis?: string };
+			const j = (await r.json()) as { items: string[]; hinweis?: string; notizen?: Record<string, string>; schrift?: string };
 			hinweis = j.hinweis ?? '';
+			notizText = j.notizen ?? {};
+			schrift = j.schrift ?? '';
 			const changed = j.items.join('|') !== items.join('|');
 			items = j.items;
 			failed = false;
 			if (changed) {
 				order = reihenfolge === 'zufall' ? shuffle(items.length) : [...items.keys()];
 				pos = 0;
-				liste = [];
-				vorschau = null;
-				if (items.length) {
-					vorbereiten();
-					await weiter();
+				brettAktualisieren();
+				// laufende Anzeige nicht hart abbrechen – nur beim ersten Laden neu beginnen
+				if (!liste.length || !items.includes(liste[liste.length - 1].src)) {
+					liste = [];
+					vorschau = null;
+					if (items.length) {
+						vorbereiten();
+						await weiter();
+					}
 				}
 			}
 		} catch {
@@ -92,16 +199,33 @@
 	}
 	$effect(() => {
 		void quelle;
-		items = [];
-		liste = [];
-		load();
+		untrack(() => {
+			items = [];
+			liste = [];
+			brett = [];
+			load();
+		});
 	});
-	onMount(() => {
+	// Takt je nach Ansicht; neue Fotos alle 5 Minuten
+	$effect(() => {
+		const a = ansicht;
 		const sec = Math.max(5, Number(intervall) || 20);
-		const a = setInterval(weiter, sec * 1000);
-		const b = setInterval(load, 10 * 60_000);
+		let lebt = true;
+		let t: ReturnType<typeof setInterval> | undefined;
+		untrack(() => {
+			if (a === 'pinnwand') void zyklus(() => lebt);
+			else t = setInterval(weiter, sec * 1000);
+		});
+		return () => {
+			lebt = false;
+			clearInterval(t);
+			zoom = null;
+		};
+	});
+	$effect(() => {
+		const b = setInterval(load, 5 * 60_000);
 		const c = setInterval(() => (now = new Date()), 15_000);
-		return () => (clearInterval(a), clearInterval(b), clearInterval(c));
+		return () => (clearInterval(b), clearInterval(c));
 	});
 
 	let dur = $derived(Math.max(5, Number(intervall) || 20) + 2);
@@ -109,17 +233,41 @@
 	let unscharf = $derived(hintergrund !== 'dunkel');
 	let aktuell = $derived(liste[liste.length - 1]);
 	let kante = $derived(rahmen === 'weich' ? 'weich' : rahmen === 'ja' ? 'rund' : '');
-	// leichte, pro Bild feste Drehung/Versatz für den Fotostapel
-	const dreh = (k: number) => ((k * 47) % 11) - 5;
-	const versatz = (k: number, m: number) => (((k * m) % 7) - 3) * 0.6;
+	const notiz = (src: string) => (notizen === 'ja' ? (notizText[src] ?? '') : '');
 </script>
+
+<svelte:head>
+	{#if schrift}<link rel="stylesheet" href={schrift} />{/if}
+</svelte:head>
 
 {#snippet bg(src: string)}
 	{#if unscharf}<img {src} alt="" class="bg" />{/if}
 {/snippet}
 
 <div class="fr relative h-full w-full overflow-hidden {rahmen === 'ja' ? 'rounded-[22px]' : ''}">
-	{#if ansicht === 'karussell'}
+	{#if ansicht === 'pinnwand'}
+		<div class="brett wand-{wand} absolute inset-0" bind:this={brettEl}>
+			{#each brett as b, i (b.n)}
+				{@const p = platz(i, brett.length, b.n)}
+				<div bind:this={karteEls[i]} class="pin-karte" class:weg={zoom?.i === i} style="left:{p.x}%;top:{p.y}%;width:{p.w};--r:{p.r}deg">
+					<div class="polaroid klein">
+						<img src={b.src + (b.src.includes('?') ? '&' : '?') + 'klein=1'} alt="" class="block aspect-[4/3] w-full object-cover" />
+						<p class="hand">{notiz(b.src)}</p>
+					</div>
+					{#if b.n % 3 === 0}<span class="tape"></span>{:else}<span class="pin" style="--pc:{PINS[b.n % PINS.length]}"></span>{/if}
+				</div>
+			{/each}
+		</div>
+		{#if zoom}
+			<div class="pointer-events-none absolute inset-0 z-40 bg-black/55 transition-opacity duration-700" style="opacity:{zoom.phase === 'offen' ? 1 : 0}"></div>
+			<div class="pointer-events-none absolute inset-0 z-50 grid place-items-center">
+				<div bind:this={grossEl} class="polaroid gross-karte" style="transform:{zoom.phase === 'offen' ? 'rotate(-1.5deg)' : zoom.from};transition:{zoom.phase === 'start' ? 'none' : 'transform .95s cubic-bezier(.2,.8,.2,1)'}">
+					<img src={zoom.b.src} alt="" class="block max-h-[68cqh] max-w-[80cqw]" />
+					<p class="hand">{notiz(zoom.b.src)}</p>
+				</div>
+			</div>
+		{/if}
+	{:else if ansicht === 'karussell'}
 		{#if aktuell}
 			{#key aktuell.n}<div class="absolute inset-0" transition:fade={{ duration: 1400 }}>{@render bg(aktuell.src)}</div>{/key}
 		{/if}
@@ -135,8 +283,9 @@
 		{/if}
 		{#each liste.slice(-4) as b, i (b.n)}
 			<div class="absolute inset-0 grid place-items-center" style="z-index:{i + 1}" out:fade={{ duration: 800 }}>
-				<div class="polaroid" class:oben={b.n === aktuell?.n} style="--r:{dreh(b.n)}deg;--x:{versatz(b.n, 13)}cqw;--y:{versatz(b.n, 29)}cqh">
+				<div class="polaroid stapel" class:oben={b.n === aktuell?.n} style="--r:{dreh(b.n)}deg;--x:{versatz(b.n, 13)}cqw;--y:{versatz(b.n, 29)}cqh">
 					<img src={b.src} alt="" class="block max-h-[62cqh] max-w-[64cqw]" />
+					<p class="hand">{notiz(b.src)}</p>
 				</div>
 			</div>
 		{/each}
@@ -177,12 +326,12 @@
 	{/if}
 
 	{#if !items.length}
-		<div class="absolute inset-0 grid place-items-center p-6 text-center text-white/70">
+		<div class="absolute inset-0 z-10 grid place-items-center p-6 text-center {ansicht === 'pinnwand' && wand === 'hell' ? 'text-black/60' : 'text-white/70'}">
 			{failed ? tr('Fotos nicht erreichbar') : hinweis ? tr(hinweis) : quelle === 'viucore' || quelle === 'walldeck' ? tr('Noch keine Fotos – in der Verwaltung unter „Fotos“ hochladen') : tr('Keine Fotos aus dieser Quelle – in der Verwaltung unter „Fotos“ einrichten')}
 		</div>
 	{/if}
 	{#if uhr === 'ja'}
-		<div class="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[34cqh] bg-gradient-to-t from-black/55 to-transparent"></div>
+		{#if ansicht !== 'pinnwand'}<div class="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[34cqh] bg-gradient-to-t from-black/55 to-transparent"></div>{/if}
 		<div class="pointer-events-none absolute bottom-[4cqh] left-[3.5cqw] z-30 text-white" style="text-shadow:0 2px 18px rgba(0,0,0,.6)">
 			<div class="font-mono leading-none font-medium tabular-nums" style="font-size:clamp(28px,9cqh,72px)">{now.toLocaleTimeString(gebiet(), { hour: '2-digit', minute: '2-digit' })}</div>
 			<div class="mt-1 opacity-90" style="font-size:clamp(12px,2.4cqh,20px)">{now.toLocaleDateString(gebiet(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
@@ -216,6 +365,15 @@
 		-webkit-mask-composite: source-in;
 		mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
 		mask-composite: intersect;
+	}
+	.hand {
+		font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;
+		color: #2b2a33;
+		text-align: center;
+		line-height: 1.1;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	/* ---------- Vollbild ---------- */
@@ -271,15 +429,23 @@
 			opacity 1.2s ease;
 	}
 
-	/* ---------- Fotostapel ---------- */
+	/* ---------- Polaroid (Stapel, Pinnwand) ---------- */
 	.polaroid {
+		position: relative;
 		background: #fbfaf7;
-		padding: 1.6cqh 1.6cqh 6cqh;
-		border-radius: 4px;
+		border-radius: 3px;
 		box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+	}
+	.stapel {
+		padding: 1.6cqh 1.6cqh 6cqh;
 		transform: translate(var(--x), var(--y)) rotate(var(--r));
 	}
-	.polaroid.oben {
+	.stapel .hand {
+		position: absolute;
+		inset: auto 1.6cqh 1.2cqh;
+		font-size: 3.6cqh;
+	}
+	.stapel.oben {
 		animation: ablegen 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 	}
 	@keyframes ablegen {
@@ -291,5 +457,117 @@
 			opacity: 1;
 			transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1);
 		}
+	}
+
+	/* ---------- Pinnwand ---------- */
+	.brett.wand-kork {
+		background-color: #c39a6b;
+		background-image:
+			radial-gradient(rgba(70, 40, 15, 0.22) 1px, transparent 1.6px), radial-gradient(rgba(255, 235, 200, 0.18) 1px, transparent 1.6px),
+			radial-gradient(rgba(90, 55, 25, 0.15) 2px, transparent 2.6px), radial-gradient(130% 100% at 50% 45%, transparent 55%, rgba(40, 20, 5, 0.45));
+		background-size:
+			7px 7px,
+			11px 11px,
+			23px 23px,
+			100% 100%;
+		background-position:
+			0 0,
+			4px 6px,
+			9px 3px,
+			0 0;
+		box-shadow:
+			inset 0 0 0 1.4cqh #6e4b2a,
+			inset 0 0 0 1.8cqh #5a3b1f,
+			inset 0 0 5cqh rgba(0, 0, 0, 0.45);
+	}
+	.brett.wand-hell {
+		background-color: #ece8e1;
+		background-image:
+			repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.025) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.02) 0 1px, transparent 1px 5px),
+			radial-gradient(130% 100% at 50% 40%, transparent 60%, rgba(0, 0, 0, 0.12));
+		box-shadow: inset 0 0 0 1.2cqh #fff;
+	}
+	.brett.wand-dunkel {
+		background-color: #262a33;
+		background-image:
+			radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.6px), radial-gradient(rgba(0, 0, 0, 0.25) 1px, transparent 1.6px),
+			radial-gradient(130% 100% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.5));
+		background-size:
+			6px 6px,
+			9px 9px,
+			100% 100%;
+		background-position:
+			0 0,
+			3px 4px,
+			0 0;
+	}
+	.pin-karte {
+		position: absolute;
+		transform: translate(-50%, -50%) rotate(var(--r));
+		transition: opacity 0.25s;
+		animation: anpinnen 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+	}
+	.pin-karte.weg {
+		opacity: 0;
+	}
+	@keyframes anpinnen {
+		from {
+			opacity: 0;
+			transform: translate(-50%, -58%) rotate(calc(var(--r) + 8deg)) scale(1.12);
+		}
+		to {
+			opacity: 1;
+			transform: translate(-50%, -50%) rotate(var(--r)) scale(1);
+		}
+	}
+	.polaroid.klein {
+		padding: 5% 5% 0;
+		box-shadow:
+			0 1px 2px rgba(0, 0, 0, 0.25),
+			0 8px 18px rgba(0, 0, 0, 0.35);
+	}
+	/* bis zu zwei Zeilen Notiz unter der kleinen Karte */
+	.polaroid.klein .hand {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		white-space: normal;
+		height: 2.5em;
+		padding: 0.1em 0.2em 0;
+		line-height: 1.12;
+		font-size: clamp(11px, 2.2cqh, 24px);
+	}
+	.pin {
+		position: absolute;
+		top: -0.9cqh;
+		left: 50%;
+		width: 2.6cqh;
+		height: 2.6cqh;
+		margin-left: -1.3cqh;
+		border-radius: 50%;
+		background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.85) 0 14%, var(--pc) 38%, color-mix(in srgb, var(--pc) 55%, #000) 100%);
+		box-shadow: 0.35cqh 0.6cqh 0.8cqh rgba(0, 0, 0, 0.45);
+	}
+	.tape {
+		position: absolute;
+		top: -1.5cqh;
+		left: 50%;
+		width: 42%;
+		height: 3.4cqh;
+		transform: translateX(-50%) rotate(-3deg);
+		background: rgba(250, 240, 205, 0.72);
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+	}
+	.gross-karte {
+		padding: 2cqh 2cqh 0;
+		will-change: transform;
+		box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+	}
+	.gross-karte .hand {
+		height: 9cqh;
+		line-height: 9cqh;
+		font-size: 5.4cqh;
+		max-width: 80cqw;
 	}
 </style>

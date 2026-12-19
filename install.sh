@@ -7,7 +7,7 @@
 #   bash install.sh --update      neueste Version / update to the latest version
 #   bash install.sh --lang en     Sprache / language: de | en (Standard: Systemsprache / default: system language)
 #
-# Erzeugt von apps/web/scripts/make-install.mjs (ViuCore 0.122.0) – nicht von Hand ändern.
+# Erzeugt von apps/web/scripts/make-install.mjs (ViuCore 0.123.0) – nicht von Hand ändern.
 set -euo pipefail
 
 DIR="${HOME}/viucore"; PORT=8080; YES=0; UPDATE=0; SPRACHE=""

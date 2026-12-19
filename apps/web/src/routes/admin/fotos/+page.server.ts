@@ -5,6 +5,7 @@ import { getQuellen, hasSynologyPass, quelleIds, saveQuellen, synologyAlbums, ty
 import { apiConnected, disconnectApi, getApi, googleApiIds, googlePickPoll, googlePickStart, hasGoogleSecret, onedriveBrowse, pickStatus, pollLogin, saveApi, startLogin, type Anbieter } from '#lib/server/fotoapi.ts';
 import { qrSvg } from '#lib/server/qr.ts';
 import { getKonten } from '#lib/server/konten.ts';
+import { getFotoKi, kiAufgaben, notizenAnzahl, notizenDetails, notizenLoeschen, notizenStatus, notizNeu, notizSetzen, saveFotoKi } from '#lib/server/fotonotizen.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const im = getImmich();
@@ -27,7 +28,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			synoError = (e as Error).message;
 		}
 	}
-	return { fotos: listFotos().slice().reverse(), immich: im, hasKey: hasImmichKey(), albums, immichError, admin: locals.user?.role === 'admin', quellen, hasSynoPass: hasSynologyPass(), synoAlbums, synoError, api: getApi(), apiOn: { onedrive: apiConnected('onedrive'), google: apiConnected('google') }, hasGoogleSecret: hasGoogleSecret(), pick: pickStatus(), googleCount: googleApiIds().length, msKonto: getKonten().microsoft.name.replace(/^verbunden$/, '') };
+	return { fotos: listFotos().slice().reverse(), immich: im, hasKey: hasImmichKey(), albums, immichError, admin: locals.user?.role === 'admin', quellen, hasSynoPass: hasSynologyPass(), synoAlbums, synoError, api: getApi(), apiOn: { onedrive: apiConnected('onedrive'), google: apiConnected('google') }, hasGoogleSecret: hasGoogleSecret(), pick: pickStatus(), googleCount: googleApiIds().length, msKonto: getKonten().microsoft.name.replace(/^verbunden$/, ''), fotoKi: getFotoKi(), kiAufgaben: kiAufgaben(), notizen: { anzahl: notizenAnzahl(), ...notizenStatus() } };
 };
 
 const json = async (request: Request) => JSON.parse(String((await request.formData()).get('json')));
@@ -122,6 +123,46 @@ export const actions: Actions = {
 		} catch (e) {
 			return fail(400, { error: (e as Error).message });
 		}
+	},
+	// Notizen zu Fotos per KI (nur Admins)
+	fotoKi: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		try {
+			saveFotoKi(await json(request));
+			return { ok: 'Gespeichert. Neue Fotos bekommen ihre Notiz beim nächsten Abruf durch den Fotorahmen.' };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
+	// einzelne Notizen ansehen / ändern / neu schreiben lassen
+	notizDetails: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		const urls = ((await json(request)) as unknown[]).map(String).slice(0, 2000);
+		return { details: notizenDetails(urls) };
+	},
+	notizSetzen: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		const { url, text } = await json(request);
+		try {
+			notizSetzen(String(url), String(text ?? ''));
+			return { ok: 'Notiz gespeichert.' };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
+	notizNeu: async ({ request, locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		try {
+			notizNeu(String(await json(request)));
+			return { ok: 'Die KI schreibt die Notiz neu.' };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
+	notizenNeu: async ({ locals }) => {
+		if (locals.user?.role !== 'admin') return fail(403, { error: 'Nur Admins.' });
+		notizenLoeschen();
+		return { ok: 'Notizen gelöscht – sie werden neu erzeugt.' };
 	},
 	// Immich-Zugang nur für Admins (der Schlüssel öffnet die ganze Fotosammlung)
 	immich: async ({ request, locals }) => {

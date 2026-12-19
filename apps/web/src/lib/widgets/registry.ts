@@ -583,14 +583,18 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		component: Familienkalender
 	},
 	fotorahmen: {
-		type: 'fotorahmen', group: 'Basis', name: 'Fotorahmen', description: 'Eigene Fotos, Immich, Synology Photos, Google Fotos oder OneDrive – Vollbild, Karussell, Fotostapel oder Collage, ideal als Bildschirmschoner',
-		icon: 'M3 5h18v14H3zM8 11a2 2 0 1 0 0-.01M21 17l-5-5-8 7', size: { w: 1280, h: 800 }, defaults: { quelle: 'viucore', ansicht: 'vollbild', einpassen: 'ganz', hintergrund: 'unscharf', intervall: '20', effekt: 'kenburns', reihenfolge: 'zufall', uhr: 'ja', rahmen: 'nein' },
+		type: 'fotorahmen', group: 'Basis', name: 'Fotorahmen', description: 'Eigene Fotos, Immich, Synology Photos, Google Fotos oder OneDrive – Vollbild, Karussell, Fotostapel, Collage oder Pinnwand, ideal als Bildschirmschoner',
+		icon: 'M3 5h18v14H3zM8 11a2 2 0 1 0 0-.01M21 17l-5-5-8 7', size: { w: 1280, h: 800 }, defaults: { quelle: 'viucore', ansicht: 'vollbild', einpassen: 'ganz', hintergrund: 'unscharf', intervall: '20', effekt: 'kenburns', reihenfolge: 'zufall', uhr: 'ja', rahmen: 'nein', wand: 'kork', gross: '15', pause: '6', notizen: 'ja' },
 		fields: [
 			{ key: 'quelle', label: 'Fotos aus', kind: 'select', options: opt(['viucore', 'ViuCore-Album (Verwaltung → Fotos)'], ['immich', 'Immich-Album'], ['synology', 'Synology Photos'], ['google', 'Google Fotos'], ['onedrive', 'OneDrive']) },
-			{ key: 'ansicht', label: 'Ansicht', kind: 'select', options: opt(['vollbild', 'Vollbild'], ['karussell', 'Karussell'], ['stapel', 'Fotostapel (Sofortbilder)'], ['collage', 'Collage (3 Bilder)']) },
+			{ key: 'ansicht', label: 'Ansicht', kind: 'select', options: opt(['vollbild', 'Vollbild'], ['karussell', 'Karussell'], ['stapel', 'Fotostapel (Sofortbilder)'], ['collage', 'Collage (3 Bilder)'], ['pinnwand', 'Pinnwand (ein Foto wird groß)']) },
+			{ key: 'wand', label: 'Pinnwand', kind: 'select', options: opt(['kork', 'Kork'], ['hell', 'Hell (Stoff)'], ['dunkel', 'Dunkel (Filz)']), show: (p) => p.ansicht === 'pinnwand' },
+			{ key: 'gross', label: 'Groß zeigen für', kind: 'select', options: opt(['8', '8 Sekunden'], ['15', '15 Sekunden'], ['30', '30 Sekunden'], ['60', '1 Minute']), show: (p) => p.ansicht === 'pinnwand' },
+			{ key: 'pause', label: 'Pause dazwischen', kind: 'select', options: opt(['3', '3 Sekunden'], ['6', '6 Sekunden'], ['15', '15 Sekunden'], ['30', '30 Sekunden']), show: (p) => p.ansicht === 'pinnwand' },
+			{ key: 'notizen', label: 'Notizen unter den Fotos', kind: 'select', options: opt(['ja', 'Ja (Verwaltung → Fotos → Notizen)'], ['nein', 'Nein']), show: (p) => p.ansicht === 'pinnwand' || p.ansicht === 'stapel' },
 			{ key: 'einpassen', label: 'Bild', kind: 'select', options: opt(['ganz', 'Ganz zeigen (nichts abgeschnitten)'], ['fuellen', 'Bildschirm füllen (schneidet Ränder ab)']), show: (p) => !p.ansicht || p.ansicht === 'vollbild' || p.ansicht === 'collage' },
 			{ key: 'hintergrund', label: 'Hintergrund', kind: 'select', options: opt(['unscharf', 'Foto unscharf dahinter'], ['dunkel', 'Dunkel']), show: (p) => p.einpassen !== 'fuellen' || p.ansicht === 'karussell' || p.ansicht === 'stapel' },
-			{ key: 'intervall', label: 'Wechsel alle', kind: 'select', options: opt(['10', '10 Sekunden'], ['20', '20 Sekunden'], ['30', '30 Sekunden'], ['60', '1 Minute'], ['300', '5 Minuten']) },
+			{ key: 'intervall', label: 'Wechsel alle', kind: 'select', options: opt(['10', '10 Sekunden'], ['20', '20 Sekunden'], ['30', '30 Sekunden'], ['60', '1 Minute'], ['300', '5 Minuten']), show: (p) => p.ansicht !== 'pinnwand' },
 			{ key: 'effekt', label: 'Übergang', kind: 'select', options: opt(['kenburns', 'Überblenden + langsam heranfahren'], ['zoom', 'Sanft heranzoomen'], ['gleiten', 'Hereingleiten'], ['blend', 'Nur überblenden']), show: (p) => !p.ansicht || p.ansicht === 'vollbild' },
 			{ key: 'reihenfolge', label: 'Reihenfolge', kind: 'select', options: opt(['zufall', 'Zufällig'], ['reihe', 'Der Reihe nach']) },
 			{ key: 'uhr', label: 'Uhrzeit einblenden', kind: 'select', options: opt(['ja', 'Ja'], ['nein', 'Nein']) },

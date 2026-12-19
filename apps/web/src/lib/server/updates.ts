@@ -43,7 +43,8 @@ export interface HelperStatus {
 
 export function getUpdateSettings(): UpdateSettings {
 	const s: UpdateSettings = { auto: true, channel: 'stable', image: '', user: '', ...getSetting<Partial<UpdateSettings>>('updates', {}) };
-	return { ...s, image: s.image || DEFAULT_IMAGE };
+	// Update-Quelle ist fest das öffentliche Image (abweichend nur per Umgebungsvariable VIUCORE_UPDATE_IMAGE)
+	return { ...s, image: DEFAULT_IMAGE, user: '' };
 }
 export const saveUpdateSettings = (s: UpdateSettings) => setSetting('updates', { ...s, image: s.image === DEFAULT_IMAGE ? '' : s.image });
 export const hasToken = () => !!getSetting(TOKEN_KEY, '');
@@ -52,9 +53,10 @@ export function setToken(t: string | null) {
 	else deleteSetting(TOKEN_KEY);
 }
 export const validImage = (i: string) => /^[a-z0-9.-]+\.[a-z]{2,}(:\d+)?(\/[a-z0-9._-]+)+$/.test(i);
+// Das Image ist öffentlich – Anmeldung nur noch, falls per Umgebungsvariable ein Token gesetzt ist (z. B. eigene private Quelle)
 function creds() {
-	const token = getSetting(TOKEN_KEY, '');
-	return token ? { user: getUpdateSettings().user || 'viucore', token } : null;
+	const token = process.env.VIUCORE_UPDATE_TOKEN || '';
+	return token ? { user: process.env.VIUCORE_UPDATE_USER || 'viucore', token } : null;
 }
 const getState = (): CheckState => ({ checked: 0, latest: '', releases: [], error: '', ...getSetting<Partial<CheckState>>('update_state', {}) });
 
@@ -115,7 +117,7 @@ async function registryLabels(image: string, tag: string): Promise<Record<string
 		const r = await fetch(`https://${host}/v2/${repo}/${path}`, { headers: { ...(auth ? { Authorization: auth } : {}), Accept: accept }, signal: timeout() });
 		if (r.status === 404) throw new Error('Noch keine veröffentlichte Version gefunden.');
 		if (r.status === 401 || r.status === 403)
-			throw new Error(creds() ? 'Kein Zugriff auf das Update-Paket – Token prüfen (braucht „read:packages“).' : 'Die Update-Quelle ist privat – Benutzer und Token unten eintragen.');
+			throw new Error('Kein Zugriff auf das Update-Paket.');
 		if (!r.ok) throw new Error(`Registry antwortet mit ${r.status}.`);
 		return r.json() as Promise<Record<string, unknown>>;
 	};

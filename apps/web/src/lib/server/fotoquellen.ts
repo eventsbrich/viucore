@@ -38,7 +38,7 @@ export function saveQuellen(c: Partial<QuellenConfig>, synologyPass?: string) {
 
 // ---------- gemeinsamer Zwischenspeicher ----------
 const cache = new Map<Quelle, { at: number; ids: string[]; urls: Map<string, string> }>();
-const FRESH = 15 * 60_000;
+const FRESH = 5 * 60_000; // neue Fotos spätestens nach 5 Minuten
 
 // ---------- Synology Photos ----------
 let syno: { sid: string; at: number } | null = null;
@@ -178,12 +178,12 @@ export async function quelleIds(q: Quelle, force = false): Promise<string[]> {
 }
 
 /** Ein Bild der Quelle über ViuCore ausliefern */
-export async function quelleImage(q: Quelle, id: string): Promise<Response | null> {
+export async function quelleImage(q: Quelle, id: string, klein = false): Promise<Response | null> {
 	if (!/^[A-Za-z0-9!_.-]{1,80}$/.test(id)) return null;
 	const m = getQuellen();
 	if (q === 'google' && m.google.modus === 'api') return googleApiImage(id);
 	if (q === 'onedrive' && m.onedrive.modus === 'api') {
-		const r = await onedriveApiImage(id);
+		const r = await onedriveApiImage(id, klein);
 		return r ? new Response(r.body, { headers: { 'Content-Type': r.headers.get('content-type') ?? 'image/jpeg', 'Cache-Control': 'private, max-age=86400' } }) : null;
 	}
 	let hit = cache.get(q);

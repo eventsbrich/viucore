@@ -7,6 +7,7 @@
 	import Head from '#lib/admin/Head.svelte';
 	import { PANEL, BTN, BTN_PRIMARY, FIELD, SELECT, HINT } from '#lib/admin/ui.ts';
 	import FotoApi from './FotoApi.svelte';
+	import NotizenListe from './NotizenListe.svelte';
 
 	let { data, form }: PageProps = $props();
 	let busy = $state(false);
@@ -56,6 +57,10 @@
 		im = { url: data.immich.url, album: data.immich.album, key: '' };
 	});
 	let drag = $state(false);
+	let ki = $state({ an: false, entity: '' });
+	$effect(() => {
+		ki = { an: data.fotoKi.an, entity: data.fotoKi.entity || data.kiAufgaben[0]?.id || '' };
+	});
 
 	// Synology / Google / OneDrive
 	let q = $state({ synology: { url: '', user: '', album: '', space: 'personal' as 'personal' | 'shared' }, google: { link: '', modus: 'link' as 'link' | 'api' }, onedrive: { link: '', modus: 'link' as 'link' | 'api' } });
@@ -189,6 +194,43 @@
 		</div>
 	{/if}
 </section>
+
+{#if data.admin}
+	<section class="{PANEL} mb-6 grid gap-4 p-5 sm:p-6" aria-labelledby="h-notizen">
+		<div>
+			<h2 id="h-notizen" class="text-lg font-semibold">{tr('Notizen zu den Fotos (KI)')}</h2>
+			<p class={HINT}>{tr('Jedes neue Foto bekommt eine kurze, handschriftlich wirkende Notiz – zu sehen auf der Pinnwand und im Fotostapel. Dafür geht das Foto einmal über Home Assistant an die gewählte KI-Aufgabe (z. B. Claude oder ChatGPT).')}</p>
+		</div>
+		{#if data.kiAufgaben.length}
+			<div class="flex flex-wrap items-end gap-3">
+				<label class="flex min-h-11 items-center gap-3 font-medium"><input type="checkbox" class="h-5 w-5 rounded border-white/30 bg-white/5 text-glow" bind:checked={ki.an} /> {tr('Notizen erzeugen')}</label>
+				<label class="grid gap-1 text-sm">{tr('KI-Aufgabe')}
+					<select class={SELECT} bind:value={ki.entity}>
+						{#each data.kiAufgaben as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+					</select>
+				</label>
+				<button class={BTN_PRIMARY} disabled={busy} onclick={() => post('fotoKi', ki)}>{tr('Speichern')}</button>
+			</div>
+			<p class="text-sm text-muted">
+				{tr('{p0} Fotos haben eine Notiz.', { p0: data.notizen.anzahl })}
+				{#if data.notizen.offen}{tr('{p0} weitere in Arbeit.', { p0: data.notizen.offen })}{/if}
+				{#if data.notizen.anzahl}<button class="ml-2 text-glow underline" disabled={busy} onclick={() => confirm(tr('Alle Notizen löschen? Sie werden danach neu erzeugt.')) && post('notizenNeu', null)}>{tr('Alle neu schreiben')}</button>{/if}
+			</p>
+		{/if}
+		<NotizenListe
+			quellen={[
+				{ id: 'viucore', name: tr('ViuCore-Album') },
+				...(data.quellen.onedrive.link || data.quellen.onedrive.modus === 'api' ? [{ id: 'onedrive', name: 'OneDrive' }] : []),
+				...(data.quellen.google.link || data.quellen.google.modus === 'api' ? [{ id: 'google', name: tr('Google Fotos') }] : []),
+				...(data.quellen.synology.album ? [{ id: 'synology', name: 'Synology Photos' }] : []),
+				...(data.immich.url ? [{ id: 'immich', name: 'Immich' }] : [])
+			]}
+		/>
+		{#if !data.kiAufgaben.length}
+			<p class="rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-100">{tr('In Home Assistant gibt es keine KI-Aufgabe (ai_task). Richte z. B. die Integration „Anthropic“ oder „OpenAI Conversation“ ein und lege dort eine KI-Aufgabe an.')}</p>
+		{/if}
+	</section>
+{/if}
 
 <section class="{PANEL} grid gap-4 p-5 sm:p-6" aria-labelledby="h-immich">
 	<div>

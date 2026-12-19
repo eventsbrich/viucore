@@ -9,10 +9,6 @@
 	let { data, form }: PageProps = $props();
 	let auto = $state(untrack(() => data.settings.auto));
 	let channel = $state(untrack(() => data.settings.channel));
-	let image = $state(untrack(() => data.settings.image));
-	let user = $state(untrack(() => data.settings.user));
-	let token = $state('');
-	let removeToken = $state(false);
 	let busy = $state('');
 	let st = $derived(data.statistik);
 
@@ -147,8 +143,6 @@
 
 <form method="POST" action="?/settings" use:enhance={() => ((busy = 'settings'), async (r) => {
 		await done(r);
-		token = '';
-		removeToken = false;
 	})} class="{PANEL} grid gap-4 p-5 sm:p-6">
 	<h2 class="text-lg font-semibold">{tr('Einstellungen')}</h2>
 	<label class="flex items-center gap-2"><input type="checkbox" name="auto" value="ja" bind:checked={auto} class="rounded border-white/30 bg-white/5 text-glow" />{tr('Automatisch nach neuen Versionen sehen (alle 6 Stunden)')}</label>
@@ -156,24 +150,7 @@
 		<span class={LABEL_TEXT}>{tr('Welche Versionen?')}</span>
 		<select name="channel" bind:value={channel} class={SELECT}><option value="stable">{tr('Nur stabile Versionen')}</option><option value="beta">{tr('Auch Vorabversionen (Beta)')}</option></select>
 	</label>
-	<fieldset class="grid gap-4 rounded-2xl border border-white/10 p-4">
-		<legend class="px-1 text-sm font-medium">{tr('Update-Quelle')}</legend>
-		<label class={LABEL}>
-			<span class={LABEL_TEXT}>{tr('Image')}</span>
-			<input name="image" bind:value={image} required class="{FIELD} font-mono" placeholder={data.defaultImage} />
-		</label>
-		<div class="grid gap-4 sm:grid-cols-2">
-			<label class={LABEL}><span class={LABEL_TEXT}>{tr('Benutzer (nur private Quelle)')}</span><input name="user" bind:value={user} autocomplete="off" class={FIELD} placeholder={tr('GitHub-Benutzername')} /></label>
-			<label class={LABEL}>
-				<span class={LABEL_TEXT}>{tr('Token')} {data.hasToken ? tr('(gespeichert)') : ''}</span>
-				<input name="token" type="password" bind:value={token} autocomplete="new-password" class={FIELD} placeholder={data.hasToken ? tr('•••••• – leer lassen = unverändert') : tr('Token mit read:packages')} />
-			</label>
-		</div>
-		{#if data.hasToken}<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="removeToken" value="ja" bind:checked={removeToken} class="rounded border-white/30 bg-white/5 text-glow" />{tr('Token löschen')}</label>{/if}
-		<p class={HINT}>
-			{tr('Bei ghcr.io: GitHub → Settings → Developer settings →')} <b>{tr('Personal access tokens (classic)')}</b>{tr(', nur Recht')} <b>{tr('read:packages')}</b>{tr('. Der Token wird verschlüsselt übertragen, nur für Updates genutzt und landet nur in Sicherungen „mit Zugangsdaten“.')}
-		</p>
-	</fieldset>
+	<p class="text-sm text-muted">{tr('Update-Quelle:')} <span class="font-mono">{data.settings.image}</span></p>
 	<p class={HINT}>
 		{tr('Updates werden nie von selbst eingespielt – nur angeboten (in der Übersicht und auf Wunsch per E-Mail). Vor jedem Update entsteht eine Sicherung; startet die neue Version nicht sauber, kehrt der Helfer automatisch zur alten zurück.')}
 	</p>

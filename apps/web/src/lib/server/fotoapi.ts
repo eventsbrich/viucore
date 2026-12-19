@@ -154,7 +154,7 @@ const isImage = (x: DriveItem) => !!x.image || /^image\/(jpeg|png|webp|heic|heif
 
 let listCache: { at: number; ids: string[] } | null = null;
 export async function onedriveApiIds(force = false): Promise<string[]> {
-	if (!force && listCache && Date.now() - listCache.at < 15 * 60_000) return listCache.ids;
+	if (!force && listCache && Date.now() - listCache.at < 5 * 60_000) return listCache.ids;
 	const c = getApi().onedrive;
 	const base = c.album ? `/me/drive/items/${encodeURIComponent(c.album)}/children` : c.ordner ? `/me/drive/root:/${enc(c.ordner)}:/children` : '';
 	if (!base) throw new Error('OneDrive: bitte unter Verwaltung → Fotos einen Ordner oder ein Album auswählen.');
@@ -169,11 +169,11 @@ export async function onedriveApiIds(force = false): Promise<string[]> {
 	return ids;
 }
 /** Bild in Bildschirmgröße (Graph-Vorschaubild 1920×1200, sonst das Original) */
-export async function onedriveApiImage(id: string): Promise<Response | null> {
+export async function onedriveApiImage(id: string, klein = false): Promise<Response | null> {
 	const tok = await token('onedrive');
 	const h = { authorization: 'Bearer ' + tok };
 	const e = encodeURIComponent(id);
-	for (const u of [`${GRAPH}/me/drive/items/${e}/thumbnails/0/c1920x1200/content`, `${GRAPH}/me/drive/items/${e}/thumbnails/0/large/content`, `${GRAPH}/me/drive/items/${e}/content`]) {
+	for (const u of [...(klein ? [`${GRAPH}/me/drive/items/${e}/thumbnails/0/c640x640/content`] : []), `${GRAPH}/me/drive/items/${e}/thumbnails/0/c1920x1200/content`, `${GRAPH}/me/drive/items/${e}/thumbnails/0/large/content`, `${GRAPH}/me/drive/items/${e}/content`]) {
 		const r = await fetch(u, { headers: h, signal: AbortSignal.timeout(60_000) });
 		if (r.ok) return r;
 	}
