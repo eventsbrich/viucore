@@ -9,6 +9,8 @@
 	import ZustandWahl from '#lib/editor/ZustandWahl.svelte';
 	import { PANEL, BTN, BTN_PRIMARY, BTN_DANGER, FIELD, SELECT, HINT } from '#lib/admin/ui.ts';
 	import { OPS, TEMPLATES, blankRule, stateHints, type EventRule } from '#lib/ereignisse.ts';
+	import { ACCENTS } from '#lib/widgets/util.ts';
+	const FARBEN: [string, string][] = [['', 'Standard'], ['rot', 'Rot'], ['orange', 'Orange'], ['bernstein', 'Bernstein'], ['gelb', 'Gelb'], ['gruen', 'Grün'], ['tuerkis', 'Türkis'], ['blau', 'Blau'], ['lila', 'Lila']];
 
 	let { data, form }: PageProps = $props();
 	let busy = $state(false);
@@ -127,6 +129,17 @@
 				{#each [['popup', tr('Großes Popup – dringend')], ['hinweis', tr('Hinweis am Rand – ruhig')]] as [k, l] (k)}
 					<button type="button" class="min-h-11 rounded-lg {edit.level === k ? 'bg-white/15 font-medium' : 'text-white/70'}" aria-pressed={edit.level === k} onclick={() => edit && (edit.level = k as 'popup')}>{l}</button>
 				{/each}
+			</div>
+			<div class="grid gap-2 text-sm">
+				<span>{tr('Farbe')}</span>
+				<div class="flex flex-wrap gap-2" role="group" aria-label={tr('Farbe')}>
+					{#each FARBEN as [k, l] (k)}
+						<button type="button" class="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm {(edit.farbe ?? '') === k ? 'bg-white/20 ring-2 ring-white/60' : 'bg-white/10'}" aria-pressed={(edit.farbe ?? '') === k} onclick={() => edit && (edit.farbe = k)}>
+							<span class="h-4 w-4 rounded-full" style="background:{k ? ACCENTS[k] : 'var(--color-glow)'}"></span>{tr(l)}
+						</button>
+					{/each}
+				</div>
+				<label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="h-5 w-5 rounded border-white/30 bg-white/5 text-glow" bind:checked={edit.blinken} /> {tr('Blinken, bis es weg ist (wie beim Gerätestatus „fertig“)')}</label>
 			</div>
 			<label class="grid gap-1 text-sm">{tr('Überschrift')}<input class={FIELD} bind:value={edit.title} placeholder={tr('z. B. Es klingelt')} /></label>
 			<label class="grid gap-1 text-sm"><span>{tr('Text (optional ·')} <code>{tr('{{name}}')}</code> {tr('= Name des Geräts,')} <code>{tr('{{zustand}}')}</code> {tr('= neuer Zustand)')}</span><input class={FIELD} bind:value={edit.text} /></label>

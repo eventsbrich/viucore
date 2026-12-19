@@ -20,6 +20,8 @@ export interface EventRule {
 	seconds: number; // wie lange sichtbar (0 = bis zum Antippen)
 	tablets: string[]; // leer = alle
 	seiten?: string[]; // nur auf diesen Seiten zeigen (leer = auf jeder Seite)
+	farbe?: string; // Akzentfarbe (ACCENTS-Schlüssel, '' = Standard)
+	blinken?: boolean; // Hinweis/Popup pulsiert, bis es weg ist
 	sound: boolean;
 	wake: boolean; // Bildschirm einschalten
 	quietFrom: string; // HH:MM – in dieser Zeit nichts zeigen (leer = nie still)
@@ -42,6 +44,8 @@ export interface EventShow {
 	sound: boolean;
 	wake: boolean;
 	seiten?: string[]; // nur zeigen, wenn das Tablet gerade eine dieser Seiten zeigt (leer/fehlt = immer)
+	farbe?: string;
+	blinken?: boolean;
 }
 
 export const OPS: { value: Op; label: string }[] = [
@@ -132,6 +136,8 @@ export const blankRule = (): EventRule => ({
 	seconds: 30,
 	tablets: [],
 	seiten: [],
+	farbe: '',
+	blinken: false,
 	sound: true,
 	wake: true,
 	quietFrom: '',

@@ -170,6 +170,8 @@ export const EN_ADMIN3: Record<string, string> = {
 	"1 Minute": "1 minute",
 	"3 Minuten": "3 minutes",
 	"Höchstens alle": "At most every",
+	"Blinken, bis es weg ist (wie beim Gerätestatus „fertig“)": "Blink until it is gone (like the device status \"done\")",
+	"Gelb": "Yellow",
 	"Auf welchen Seiten?": "On which pages?",
 	"Alle Seiten": "All pages",
 	"Mit Auswahl erscheint das Ereignis nur, während das Tablet eine dieser Seiten zeigt – z. B. nur auf dem Fotoalbum (Bildschirmschoner). „Bildschirm einschalten“ bleibt dann auf dieser Seite, statt zur Hauptseite zu springen.": "With a selection, the event only appears while the tablet shows one of these pages – e.g. only on the photo album (screensaver). \"Turn on screen\" then stays on that page instead of jumping to the main page.",

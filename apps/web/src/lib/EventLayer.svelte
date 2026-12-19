@@ -3,6 +3,9 @@
 	// Ereignisse auf dem Tablet: dringend = großes Popup (mit Live-Kamera und Gong), sonst ruhiger Hinweis oben rechts
 	import { fade, fly } from 'svelte/transition';
 	import type { EventShow } from '#lib/ereignisse.ts';
+	import { ACCENTS } from '#lib/widgets/util.ts';
+	// eigene Farbe je Ereignis (sonst Standard-Akzent)
+	const farbe = (e: EventShow) => (e.farbe && ACCENTS[e.farbe]) || 'var(--color-glow)';
 
 	type Shown = EventShow & { at: number };
 	let popup = $state<Shown | null>(null);
@@ -79,7 +82,8 @@
 {#if popup}
 	{@const p = popup}
 	<div transition:fade={{ duration: 200 }} class="fixed inset-0 z-40 grid place-items-center bg-black/70 p-8" role="alertdialog" aria-modal="true" aria-labelledby="ev-title">
-		<div class="evpop flex max-h-full w-full max-w-[900px] flex-col overflow-hidden rounded-[2rem]">
+		<div class="evpop relative flex max-h-full w-full max-w-[900px] flex-col overflow-hidden rounded-[2rem]" style="--ev-c:{farbe(p)}">
+			<span class="evtint pointer-events-none absolute inset-0 z-10 rounded-[inherit]" class:blink={p.blinken} aria-hidden="true"></span>
 			{#if p.camera}
 				<div class="relative aspect-video w-full bg-black">
 					<img src="/api/camera/{p.camera}?t={frame}" alt={tr('Kamerabild')} class="h-full w-full object-cover" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.opacity = '0.2')} />
@@ -88,7 +92,7 @@
 			{/if}
 			<div class="flex items-center gap-6 px-10 py-7">
 				<div class="min-w-0 flex-1">
-					<p class="text-sm font-semibold tracking-[4px] text-glow">{time(p.at)} {tr('UHR')}</p>
+					<p class="text-sm font-semibold tracking-[4px]" style="color:var(--ev-c)">{time(p.at)} {tr('UHR')}</p>
 					<h2 id="ev-title" class="mt-2 text-[44px] leading-tight font-semibold text-balance text-white">{p.title}</h2>
 					{#if p.text}<p class="mt-2 text-[22px] text-white/80">{p.text}</p>{/if}
 				</div>
@@ -102,8 +106,9 @@
 
 <div class="pointer-events-none fixed top-5 right-5 z-30 flex w-[380px] flex-col gap-3" aria-live="polite">
 	{#each notes as n (n.id)}
-		<button in:fly={{ x: 60, duration: 300 }} out:fade={{ duration: 200 }} class="evnote pointer-events-auto flex min-h-16 items-start gap-3 rounded-2xl px-5 py-4 text-left" onclick={() => close(n.id)} aria-label={tr('{p0} – antippen zum Schließen', { p0: n.title })}>
-			<span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-glow" aria-hidden="true"></span>
+		<button in:fly={{ x: 60, duration: 300 }} out:fade={{ duration: 200 }} class="evnote pointer-events-auto relative flex min-h-16 items-start gap-3 overflow-hidden rounded-2xl px-5 py-4 text-left" style="--ev-c:{farbe(n)}" onclick={() => close(n.id)} aria-label={tr('{p0} – antippen zum Schließen', { p0: n.title })}>
+			<span class="evtint pointer-events-none absolute inset-0 rounded-[inherit]" class:blink={n.blinken} aria-hidden="true"></span>
+			<span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style="background:var(--ev-c)" aria-hidden="true"></span>
 			<span class="min-w-0 flex-1">
 				<span class="block text-[18px] font-semibold text-white">{n.title}</span>
 				{#if n.text}<span class="block text-[15px] text-white/75">{n.text}</span>{/if}
@@ -119,11 +124,33 @@
 		border: 1px solid rgba(255, 255, 255, 0.15);
 		box-shadow:
 			0 30px 80px -20px rgba(0, 0, 0, 0.8),
-			0 0 80px -20px var(--color-glow);
+			0 0 80px -20px var(--ev-c, var(--color-glow));
 		animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
 	}
+	/* farbige Fläche mit Rand wie beim Gerätestatus-Widget; blinkt nur über opacity (flüssig auf Tablets) */
+	.evtint {
+		background: linear-gradient(150deg, color-mix(in srgb, var(--ev-c) 36%, transparent), color-mix(in srgb, var(--ev-c) 10%, transparent) 70%);
+		box-shadow:
+			inset 0 0 0 2px color-mix(in srgb, var(--ev-c) 75%, transparent),
+			inset 0 0 28px color-mix(in srgb, var(--ev-c) 28%, transparent);
+	}
+	.evtint.blink {
+		animation: ev-blink 1.4s ease-in-out infinite;
+	}
+	@keyframes ev-blink {
+		50% {
+			opacity: 0.15;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.evtint.blink {
+			animation-duration: 3s;
+		}
+	}
 	.evbtn {
-		background: var(--color-glow);
+		position: relative;
+		z-index: 20;
+		background: var(--ev-c, var(--color-glow));
 		color: #0b0e13;
 	}
 	.evnote {
