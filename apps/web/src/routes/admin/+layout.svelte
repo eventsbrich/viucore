@@ -6,6 +6,7 @@
 	import type { LayoutProps } from './$types';
 	import { ROLES, isRole } from '#lib/roles.ts';
 	import Logo from '#lib/Logo.svelte';
+	import MeldungEcho from '#lib/admin/MeldungEcho.svelte';
 	import { vcTheme, type VcTheme } from '#lib/vcTheme.svelte.ts';
 	const MODES: [VcTheme, string, string][] = [
 		['light', tr('Hell'), 'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8'],
@@ -15,6 +16,7 @@
 
 	let { data, children }: LayoutProps = $props();
 	let open = $state(false);
+	let mainEl = $state<HTMLElement>();
 
 	const active = (href: string) => (href === '/admin' ? page.url.pathname === '/admin' : page.url.pathname === href || page.url.pathname.startsWith(href + '/'));
 	// Nach dem Navigieren Menü schließen
@@ -100,7 +102,8 @@
 		</div>
 	</aside>
 
-	<main class="min-w-0 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+	<main bind:this={mainEl} class="min-w-0 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
 		<div class="mx-auto max-w-5xl">{@render children()}</div>
 	</main>
+	<MeldungEcho ziel={() => mainEl} />
 </div>

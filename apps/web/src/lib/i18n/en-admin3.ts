@@ -170,6 +170,7 @@ export const EN_ADMIN3: Record<string, string> = {
 	"1 Minute": "1 minute",
 	"3 Minuten": "3 minutes",
 	"Höchstens alle": "At most every",
+	"Zur Meldung springen": "Jump to message",
 	"Notizen anpassen": "Edit notes",
 	"Anzeigen": "Show",
 	"Text ändern und das Feld verlassen – schon gespeichert. Leer lassen = keine Notiz. ↻ lässt die KI neu schreiben.": "Change the text and leave the field – saved. Leave empty = no note. ↻ lets the AI rewrite it.",
