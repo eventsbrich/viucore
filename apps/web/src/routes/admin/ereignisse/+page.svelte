@@ -37,6 +37,11 @@
 	const name = (id: string) => data.names[id] ?? id;
 	const opText = (r: EventRule) => (r.op === 'aendert' ? tr('ändert sich') : `${OPS.find((o) => o.value === r.op)?.label} ${r.value}`);
 	const targets = (r: EventRule) => (r.tablets.length ? r.tablets.map((id) => data.tablets.find((t) => t.id === id)?.name ?? tr('Tablet')).join(', ') : tr('alle Tablets'));
+	const toggleSeite = (slug: string) => {
+		if (!edit) return;
+		const s = edit.seiten ?? [];
+		edit.seiten = s.includes(slug) ? s.filter((x) => x !== slug) : [...s, slug];
+	};
 	const toggleTablet = (id: string) => {
 		if (!edit) return;
 		edit.tablets = edit.tablets.includes(id) ? edit.tablets.filter((x) => x !== id) : [...edit.tablets, id];
@@ -64,7 +69,7 @@
 			</div>
 			<div class="min-w-0 flex-1">
 				<h3 class="font-semibold">{r.name}</h3>
-				<p class="text-sm text-white/80">{tr('Wenn')} {name(r.entity)} {opText(r)} → {r.level === 'popup' ? tr('Popup') : tr('Hinweis')}{r.camera ? tr(' mit Kamera') : ''} {tr('auf')} {targets(r)}</p>
+				<p class="text-sm text-white/80">{tr('Wenn')} {name(r.entity)} {opText(r)} → {r.level === 'popup' ? tr('Popup') : tr('Hinweis')}{r.camera ? tr(' mit Kamera') : ''} {tr('auf')} {targets(r)}{r.seiten?.length ? tr(' · nur auf: {seiten}', { seiten: r.seiten.map((x) => data.pages.find((p) => p.slug === x)?.title ?? x).join(', ') }) : ''}</p>
 				<p class={HINT}>
 					{r.seconds ? tr('{seconds} s sichtbar', { seconds: r.seconds }) : tr('bis zum Antippen')}{r.untilState ? tr(' · weg bei {zustand}', { zustand: r.untilState }) : ''}{r.sound ? tr(' · mit Ton') : ''}{r.wake ? tr(' · weckt den Bildschirm') : ''}{r.quietFrom && r.quietTo ? tr(' · still {quietFrom}–{quietTo}', { quietFrom: r.quietFrom, quietTo: r.quietTo }) : ''}
 					{#if data.states[r.entity] !== undefined} {tr('· jetzt:')} {data.states[r.entity]}{/if}
@@ -170,6 +175,17 @@
 					<button type="button" class="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm {edit.tablets.includes(t.id) ? 'bg-glow text-night' : 'bg-white/10'}" aria-pressed={edit.tablets.includes(t.id)} onclick={() => toggleTablet(t.id)}><span class="h-2 w-2 rounded-full {t.online ? 'bg-mint' : 'bg-white/30'}"></span>{t.name}</button>
 				{/each}
 			</div>
+		</fieldset>
+
+		<fieldset class="grid gap-2">
+			<legend class="mb-1 text-sm">{tr('Auf welchen Seiten?')}</legend>
+			<div class="flex flex-wrap gap-2">
+				<button type="button" class="min-h-11 rounded-xl px-4 text-sm {!edit.seiten?.length ? 'bg-glow text-night' : 'bg-white/10'}" aria-pressed={!edit.seiten?.length} onclick={() => edit && (edit.seiten = [])}>{tr('Alle Seiten')}</button>
+				{#each data.pages as p (p.slug)}
+					<button type="button" class="min-h-11 rounded-xl px-4 text-sm {edit.seiten?.includes(p.slug) ? 'bg-glow text-night' : 'bg-white/10'}" aria-pressed={!!edit.seiten?.includes(p.slug)} onclick={() => toggleSeite(p.slug)}>{p.title}</button>
+				{/each}
+			</div>
+			<p class={HINT}>{tr('Mit Auswahl erscheint das Ereignis nur, während das Tablet eine dieser Seiten zeigt – z. B. nur auf dem Fotoalbum (Bildschirmschoner). „Bildschirm einschalten“ bleibt dann auf dieser Seite, statt zur Hauptseite zu springen.')}</p>
 		</fieldset>
 
 		<label class="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" class="h-5 w-5 rounded border-white/30 bg-white/5 text-glow" bind:checked={edit.enabled} /> {tr('Ereignis aktiv')}</label>

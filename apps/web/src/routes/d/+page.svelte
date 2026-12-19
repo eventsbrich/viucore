@@ -343,9 +343,14 @@
 					}
 					voice?.push(c.voice);
 				} else if (c.type === 'event' && c.event) {
+					// nur auf bestimmten Seiten? Dann auf anderen Seiten nichts zeigen
+					const nurHier = !!c.event.seiten?.length;
+					if (nurHier && !c.event.seiten!.includes(current)) return;
 					if (c.event.wake) {
 						app?.screenOn();
-						wake();
+						// gezielt für diese Seite (z. B. Fotoalbum als Bildschirmschoner): Bildschirm an, Seite bleiben
+						if (nurHier) black = false;
+						else wake();
 					}
 					events?.push(c.event);
 				} else if (c.type === 'eventClose' && c.rule) {

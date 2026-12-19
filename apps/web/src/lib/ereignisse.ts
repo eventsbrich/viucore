@@ -19,6 +19,7 @@ export interface EventRule {
 	camera: string; // nur bei Popup: Live-Bild
 	seconds: number; // wie lange sichtbar (0 = bis zum Antippen)
 	tablets: string[]; // leer = alle
+	seiten?: string[]; // nur auf diesen Seiten zeigen (leer = auf jeder Seite)
 	sound: boolean;
 	wake: boolean; // Bildschirm einschalten
 	quietFrom: string; // HH:MM – in dieser Zeit nichts zeigen (leer = nie still)
@@ -40,6 +41,7 @@ export interface EventShow {
 	seconds: number;
 	sound: boolean;
 	wake: boolean;
+	seiten?: string[]; // nur zeigen, wenn das Tablet gerade eine dieser Seiten zeigt (leer/fehlt = immer)
 }
 
 export const OPS: { value: Op; label: string }[] = [
@@ -129,6 +131,7 @@ export const blankRule = (): EventRule => ({
 	camera: '',
 	seconds: 30,
 	tablets: [],
+	seiten: [],
 	sound: true,
 	wake: true,
 	quietFrom: '',

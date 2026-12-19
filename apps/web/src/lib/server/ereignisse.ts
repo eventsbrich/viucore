@@ -44,6 +44,7 @@ export function cleanRule(r: Partial<EventRule>): EventRule {
 		camera,
 		seconds: Math.max(0, Math.min(600, Math.round(Number(r.seconds ?? b.seconds) || 0))),
 		tablets: [...new Set((r.tablets ?? []).map(String))],
+		seiten: [...new Set((r.seiten ?? []).map(String))].filter((s) => !!getPage(s)),
 		sound: !!r.sound,
 		wake: !!r.wake,
 		quietFrom: TIME.test(String(r.quietFrom)) ? String(r.quietFrom) : '',
@@ -87,7 +88,8 @@ export function dispatch(rule: EventRule, state = '', test = false) {
 		camera: rule.camera,
 		seconds: rule.seconds,
 		sound: rule.sound,
-		wake: rule.wake
+		wake: rule.wake,
+		seiten: rule.seiten ?? []
 	};
 	const targets = listDevices().filter((d) => d.status === 'active' && (!rule.tablets.length || rule.tablets.includes(d.id)));
 	for (const d of targets) {
