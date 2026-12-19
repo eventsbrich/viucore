@@ -24,7 +24,8 @@
 		pause = '6',
 		notizen = 'ja',
 		karte = 'polaroid',
-		wetterEntity = ''
+		wetterEntity = '',
+		weichGrad = '7'
 	}: {
 		quelle?: string;
 		intervall?: string;
@@ -41,6 +42,7 @@
 		notizen?: string;
 		karte?: string;
 		wetterEntity?: string;
+		weichGrad?: string;
 	} = $props();
 	// Wetter neben der Uhr (optional, weather.*-Entität)
 	const live = useLive();
@@ -129,7 +131,7 @@
 	const versatz = (k: number, m: number) => (((k * m) % 7) - 3) * 0.6;
 	// Ecke oben rechts für Hinweise (Ereignisse) freihalten: dort stehen bis zu ~3 Meldungen, 380 px breit, 20 px Rand
 	const FREI_B = 420;
-	const FREI_H = 330;
+	const FREI_H = 250;
 	let frei = $state({ w: 0, h: 0 });
 	let flaeche = $state({ w: 0, h: 0 }); // Größe der Pinnwand in px (für den Platz der Uhr)
 	function freiMessen() {
@@ -166,32 +168,48 @@
 	let plaetze = $derived.by(() => {
 		const k = brett.length;
 		if (!k) return [] as { x: number; y: number; w: string }[];
-		for (let m = k; m < k + 12; m++) {
-			const cols = spalten(m);
-			const rows = Math.ceil(m / cols);
-			const zellen: { c: number; r: number }[] = [];
+		const zellenVon = (cols: number, rows: number) => {
+			const z: { c: number; r: number }[] = [];
 			for (let r = 0; r < rows; r++)
 				for (let c = 0; c < cols; c++) {
 					const imFrei = frei.w > 0 && (c + 1) / cols > 1 - frei.w + 0.02 && r / rows < frei.h - 0.02;
 					const imUhr = uhrFrei.w > 0 && c / cols < uhrFrei.w - 0.02 && (r + 1) / rows > 1 - uhrFrei.h + 0.02;
-					if (!imFrei && !imUhr) zellen.push({ c, r });
+					if (!imFrei && !imUhr) z.push({ c, r });
 				}
-			if (zellen.length < k) continue;
-			const w = `min(${(76 / cols).toFixed(2)}cqw, ${(72 / rows / 1.1).toFixed(2)}cqh)`;
-			return zellen.slice(0, k).map(({ c, r }) => {
-				// ohne freie Ecke: letzte, unvollständige Reihe mittig
-				const inReihe = !frei.w && !uhrFrei.w && r === rows - 1 ? k - r * cols : cols;
-				return { x: ((c + 0.5 + (cols - inReihe) / 2) / cols) * 100, y: ((r + 0.5) / rows) * 100, w };
-			});
+			return z;
+		};
+		let cols = spalten(k);
+		let rows = Math.ceil(k / cols);
+		let zellen = zellenVon(cols, rows);
+		if (frei.w || uhrFrei.w) {
+			// Raster mit möglichst wenig leeren Zellen und querformatigen Zellen (Fotos sind 4:3) suchen
+			const seite = (flaeche.w || 1280) / (flaeche.h || 800);
+			let best = Infinity;
+			for (let c = 2; c <= 6; c++)
+				for (let r = 1; r <= 4; r++) {
+					const z = zellenVon(c, r);
+					if (z.length < k) continue;
+					const form = Math.abs(Math.log(((seite / c) * r) / 1.35));
+					const wert = (z.length - k) * 0.6 + form * 2 + (c * r) * 0.05;
+					if (wert < best) [best, cols, rows, zellen] = [wert, c, r, z];
+				}
 		}
-		return [];
+		const w = `min(${(76 / cols).toFixed(2)}cqw, ${(72 / rows / 1.1).toFixed(2)}cqh)`;
+		// überzählige Zellen nahe der freien Ecken leer lassen – so wirkt der Freiraum natürlich, die Mitte bleibt gefüllt
+		const ecken = [...(frei.w ? [[1, 0]] : []), ...(uhrFrei.w ? [[0, 1]] : [])];
+		const abstand = ({ c, r }: { c: number; r: number }) => Math.min(...ecken.map(([x, y]) => Math.hypot(((c + 0.5) / cols - x) * 1.6, (r + 0.5) / rows - y)));
+		const wahl = !ecken.length || zellen.length === k ? zellen.slice(0, k) : [...zellen].sort((p, q) => abstand(q) - abstand(p)).slice(0, k).sort((p, q) => p.r - q.r || p.c - q.c);
+		return wahl.map(({ c, r }) => {
+			// ohne freie Ecke: letzte, unvollständige Reihe mittig
+			const inReihe = !ecken.length && r === rows - 1 ? k - r * cols : cols;
+			return { x: ((c + 0.5 + (cols - inReihe) / 2) / cols) * 100, y: ((r + 0.5) / rows) * 100, w };
+		});
 	});
 	/** Platz einer Karte mit kleinem Zufallsversatz und Drehung */
 	function platz(i: number, _k: number, nr: number) {
 		const p = plaetze[i] ?? { x: 50, y: 50, w: '20cqw' };
-		return { x: p.x + (((nr * 17) % 9) - 4) * 0.55, y: p.y + (((nr * 23) % 9) - 4) * 0.7, w: p.w, r: ((nr * 29) % 13) - 6 };
+		return { x: p.x + (((nr * 17) % 9) - 4) * 0.55, y: p.y + (((nr * 23) % 9) - 4) * 0.7, w: p.w, r: ((nr * 29) % 13) - 6, rx: (((nr * 13) % 7) - 3) * 1.6, ry: (((nr * 19) % 7) - 3) * 2 };
 	}
-	const PINS = ['#e5484d', '#3e8ed0', '#f5c542', '#46a758', '#f0f0f0'];
 	let letzte = -1;
 	async function zyklus(lebt: () => boolean) {
 		while (lebt()) {
@@ -309,30 +327,36 @@
 	{#if unscharf}<img {src} alt="" class="bg" />{/if}
 {/snippet}
 
-<div class="fr relative h-full w-full overflow-hidden {rahmen === 'ja' ? 'rounded-[22px]' : ''}" class:durchsichtig={ansicht === 'pinnwand' && wand === 'transparent'}>
+<div class="fr relative h-full w-full overflow-hidden {rahmen === 'ja' && ansicht !== 'pinnwand' ? 'rounded-[22px]' : ''}" class:durchsichtig={ansicht === 'pinnwand' && wand === 'transparent'} style="--wg:{Math.min(30, Math.max(1, Number(weichGrad) || 7))}%">
 	{#if ansicht === 'pinnwand'}
 		<div class="brett wand-{wand} absolute inset-0" bind:this={brettEl}>
+			{#if wand !== 'transparent'}<div class="licht pointer-events-none absolute inset-0"></div>{/if}
 			{#each brett as b, i (b.n)}
 				{@const p = platz(i, brett.length, b.n)}
-				<div bind:this={karteEls[i]} class="pin-karte" class:weg={zoom?.i === i} style="left:{p.x}%;top:{p.y}%;width:{p.w};--r:{p.r}deg">
-					{#if karte === 'foto'}
-						<img src={b.src + (b.src.includes('?') ? '&' : '?') + 'klein=1'} alt="" class="abzug block aspect-[4/3] w-full object-cover" />
+				{@const klein = b.src + (b.src.includes('?') ? '&' : '?') + 'klein=1'}
+				<div bind:this={karteEls[i]} class="pin-karte" class:weg={zoom?.i === i} style="left:{p.x}%;top:{p.y}%;width:{p.w};--r:{p.r}deg;--rx:{p.rx}deg;--ry:{p.ry}deg">
+					<div class="foto3d {karte === 'foto' ? 'abzug' : 'polaroid klein'}">
+						<img src={klein} alt="" class="block aspect-[4/3] w-full object-cover" />
+						{#if karte !== 'foto'}<p class="hand">{notiz(b.src)}</p>{/if}
+					</div>
+					<!-- Klebefilm: oben mittig, an beiden oberen Ecken oder diagonal -->
+					{#if b.n % 3 === 0}
+						<span class="tape t-mitte" style="--tr:{((b.n * 7) % 9) - 4}deg"><i></i></span>
+					{:else if b.n % 3 === 1}
+						<span class="tape t-ol"><i></i></span><span class="tape t-or"><i></i></span>
 					{:else}
-						<div class="polaroid klein">
-							<img src={b.src + (b.src.includes('?') ? '&' : '?') + 'klein=1'} alt="" class="block aspect-[4/3] w-full object-cover" />
-							<p class="hand">{notiz(b.src)}</p>
-						</div>
+						<span class="tape t-ol"><i></i></span><span class="tape t-ur"><i></i></span>
 					{/if}
-					{#if b.n % 3 === 0}<span class="tape"></span>{:else}<span class="pin" style="--pc:{PINS[b.n % PINS.length]}"></span>{/if}
 				</div>
 			{/each}
+			{#if wand === 'kork'}<div class="holz pointer-events-none absolute inset-0"></div>{/if}
 		</div>
 		{#if zoom}
 			<div class="pointer-events-none absolute inset-0 z-40 bg-black/55 transition-opacity duration-700" style="opacity:{zoom.phase === 'offen' ? 1 : 0}"></div>
 			<!-- großes Foto links neben der freien Ecke, damit Hinweise oben rechts lesbar bleiben -->
 			<div class="pointer-events-none absolute inset-0 z-50 grid place-items-center" style="right:{frei.w * 100}%">
-				<div bind:this={grossEl} class="gross-karte {karte === 'foto' ? 'nur-foto' : 'polaroid'}" style="transform:{zoom.phase === 'offen' ? 'rotate(-1.5deg)' : zoom.from};transition:{zoom.phase === 'start' ? 'none' : 'transform .95s cubic-bezier(.2,.8,.2,1)'}">
-					<img src={zoom.b.src} alt="" class="block max-h-[68cqh]" style="max-width:{((1 - frei.w) * (frei.w ? 88 : 80)).toFixed(1)}cqw" />
+				<div bind:this={grossEl} class="gross-karte {karte === 'foto' ? 'nur-foto' : 'polaroid'} {karte !== 'foto' && rahmen === 'weich' ? 'weich' : ''}" style="transform:{zoom.phase === 'offen' ? 'rotate(-1.5deg)' : zoom.from};transition:{zoom.phase === 'start' ? 'none' : 'transform .95s cubic-bezier(.2,.8,.2,1)'}">
+					<img src={zoom.b.src} alt="" class="block max-h-[68cqh] {karte === 'foto' && rahmen === 'weich' ? 'weich' : ''} {rahmen === 'ja' ? 'rund' : ''}" style="max-width:{((1 - frei.w) * (frei.w ? 88 : 80)).toFixed(1)}cqw" />
 					{#if karte !== 'foto' || notiz(zoom.b.src)}<p class="hand">{notiz(zoom.b.src)}</p>{/if}
 				</div>
 			</div>
@@ -441,9 +465,9 @@
 	}
 	/* weiche Kanten: Bildrand läuft sanft in den Hintergrund aus */
 	.weich {
-		-webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
+		-webkit-mask-image: linear-gradient(to right, transparent, #000 var(--wg, 7%), #000 calc(100% - var(--wg, 7%)), transparent), linear-gradient(to bottom, transparent, #000 var(--wg, 7%), #000 calc(100% - var(--wg, 7%)), transparent);
 		-webkit-mask-composite: source-in;
-		mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
+		mask-image: linear-gradient(to right, transparent, #000 var(--wg, 7%), #000 calc(100% - var(--wg, 7%)), transparent), linear-gradient(to bottom, transparent, #000 var(--wg, 7%), #000 calc(100% - var(--wg, 7%)), transparent);
 		mask-composite: intersect;
 	}
 	.hand {
@@ -540,54 +564,54 @@
 	}
 
 	/* ---------- Pinnwand ---------- */
+	/* fotorealistische Oberflächen: Rauschtexturen als statische SVG-Kacheln (einmal gerechnet, keine Animation) */
 	.brett.wand-kork {
-		background-color: #c39a6b;
-		background-image:
-			radial-gradient(rgba(70, 40, 15, 0.22) 1px, transparent 1.6px), radial-gradient(rgba(255, 235, 200, 0.18) 1px, transparent 1.6px),
-			radial-gradient(rgba(90, 55, 25, 0.15) 2px, transparent 2.6px), radial-gradient(130% 100% at 50% 45%, transparent 55%, rgba(40, 20, 5, 0.45));
+		background-color: #b58552;
+		background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='a'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .27 0 0 0 0 .15 0 0 0 0 .06 1.9 0 0 0 -.78'/></filter><filter id='b'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='9' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .72 0 0 1.8 0 -.95'/></filter><rect width='100%' height='100%' filter='url(%23a)'/><rect width='100%' height='100%' filter='url(%23b)'/></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='520'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35 0 0 0 0 .2 0 0 0 0 .08 0 0 0 .9 -.25'/></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>");
 		background-size:
-			7px 7px,
-			11px 11px,
-			23px 23px,
-			100% 100%;
-		background-position:
-			0 0,
-			4px 6px,
-			9px 3px,
-			0 0;
-		box-shadow:
-			inset 0 0 0 1.4cqh #6e4b2a,
-			inset 0 0 0 1.8cqh #5a3b1f,
-			inset 0 0 5cqh rgba(0, 0, 0, 0.45);
+			240px 240px,
+			520px 520px;
 	}
-	/* durchsichtig: Seitenhintergrund bleibt sichtbar, nur die Polaroids liegen darauf */
+	/* Holzrahmen mit Maserung und Schattenkante auf den Kork */
+	.holz {
+		border: 2.4cqh solid #6a4424;
+		border-image: repeating-linear-gradient(92deg, #5c391c 0 2px, #74492a 2px 6px, #6a4424 6px 9px, #82552f 9px 11px, #613d20 11px 15px) 24;
+		box-shadow:
+			inset 0.5cqh 0.8cqh 1.6cqh rgba(0, 0, 0, 0.55),
+			inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+		z-index: 35;
+	}
+	.holz::after {
+		content: '';
+		position: absolute;
+		inset: -2.4cqh;
+		box-shadow:
+			inset 0.35cqh 0.35cqh 0 rgba(255, 220, 170, 0.22),
+			inset -0.35cqh -0.35cqh 0 rgba(0, 0, 0, 0.4);
+	}
+	/* Licht von oben links, Ränder dunkler */
+	.licht {
+		background:
+			radial-gradient(110% 85% at 22% 12%, rgba(255, 244, 222, 0.22), transparent 55%),
+			radial-gradient(140% 110% at 50% 45%, transparent 58%, rgba(20, 10, 2, 0.42));
+	}
+	/* durchsichtig: Seitenhintergrund bleibt sichtbar, nur die Fotos liegen darauf */
 	.fr.durchsichtig {
 		background: none;
 	}
 	.brett.wand-hell {
-		background-color: #ece8e1;
-		background-image:
-			repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.025) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.02) 0 1px, transparent 1px 5px),
-			radial-gradient(130% 100% at 50% 40%, transparent 60%, rgba(0, 0, 0, 0.12));
-		box-shadow: inset 0 0 0 1.2cqh #fff;
+		background-color: #e9e4da;
+		background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='l'><feTurbulence type='fractalNoise' baseFrequency='.9 .06' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3 0 0 0 0 .27 0 0 0 0 .22 0 0 0 .55 -.18'/></filter><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='.06 .9' numOctaves='2' seed='5' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3 0 0 0 0 .27 0 0 0 0 .22 0 0 0 .5 -.18'/></filter><rect width='100%' height='100%' filter='url(%23l)'/><rect width='100%' height='100%' filter='url(%23m)'/></svg>");
+		background-size: 200px 200px;
 	}
 	.brett.wand-dunkel {
-		background-color: #262a33;
-		background-image:
-			radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.6px), radial-gradient(rgba(0, 0, 0, 0.25) 1px, transparent 1.6px),
-			radial-gradient(130% 100% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.5));
-		background-size:
-			6px 6px,
-			9px 9px,
-			100% 100%;
-		background-position:
-			0 0,
-			3px 4px,
-			0 0;
+		background-color: #2a2e38;
+		background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='3' seed='8' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .55 0 0 0 0 .58 0 0 0 0 .65 0 0 0 .7 -.22'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+		background-size: 220px 220px;
 	}
 	.pin-karte {
 		position: absolute;
-		transform: translate(-50%, -50%) rotate(var(--r));
+		transform: translate(-50%, -50%) rotate(var(--r)) perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry));
 		transition: opacity 0.25s;
 		animation: anpinnen 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 	}
@@ -597,18 +621,46 @@
 	@keyframes anpinnen {
 		from {
 			opacity: 0;
-			transform: translate(-50%, -58%) rotate(calc(var(--r) + 8deg)) scale(1.12);
+			transform: translate(-50%, -58%) rotate(calc(var(--r) + 8deg)) perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.12);
 		}
 		to {
 			opacity: 1;
-			transform: translate(-50%, -50%) rotate(var(--r)) scale(1);
+			transform: translate(-50%, -50%) rotate(var(--r)) perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1);
 		}
+	}
+	/* 3D-Optik: Schatten nach unten rechts (Licht von oben links), Glanz und leicht abstehende Ecke */
+	.foto3d {
+		position: relative;
+		box-shadow:
+			0 1px 1px rgba(0, 0, 0, 0.35),
+			0.5cqh 1cqh 1.4cqh rgba(0, 0, 0, 0.32),
+			1.2cqh 2.4cqh 3.2cqh rgba(0, 0, 0, 0.22);
+	}
+	.foto3d::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background: linear-gradient(128deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 38%, transparent 55%, rgba(0, 0, 0, 0.1));
+	}
+	.foto3d::before {
+		content: '';
+		position: absolute;
+		right: 4%;
+		bottom: 3%;
+		width: 42%;
+		height: 14%;
+		z-index: -1;
+		transform: rotate(4deg) skewX(12deg);
+		box-shadow: 0.8cqh 1.6cqh 1.6cqh rgba(0, 0, 0, 0.42);
+	}
+	.foto3d.abzug {
+		border-radius: 1px;
+		background: #fff;
+		padding: 1.2%;
 	}
 	.polaroid.klein {
 		padding: 5% 5% 0;
-		box-shadow:
-			0 1px 2px rgba(0, 0, 0, 0.25),
-			0 8px 18px rgba(0, 0, 0, 0.35);
 	}
 	/* bis zu zwei Zeilen Notiz unter der kleinen Karte */
 	.polaroid.klein .hand {
@@ -622,34 +674,44 @@
 		line-height: 1.12;
 		font-size: clamp(11px, 2.2cqh, 24px);
 	}
-	.pin {
-		position: absolute;
-		top: -0.9cqh;
-		left: 50%;
-		width: 2.6cqh;
-		height: 2.6cqh;
-		margin-left: -1.3cqh;
-		border-radius: 50%;
-		background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.85) 0 14%, var(--pc) 38%, color-mix(in srgb, var(--pc) 55%, #000) 100%);
-		box-shadow: 0.35cqh 0.6cqh 0.8cqh rgba(0, 0, 0, 0.45);
-	}
+	/* Klebefilm: halbdurchsichtig, matt glänzend, gezackte Abrisskanten */
 	.tape {
 		position: absolute;
-		top: -1.5cqh;
+		width: 32%;
+		height: 3.8cqh;
+		z-index: 2;
+		filter: drop-shadow(0 0.25cqh 0.35cqh rgba(0, 0, 0, 0.22));
+	}
+	.tape i {
+		position: absolute;
+		inset: 0;
+		background:
+			linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 45%, rgba(255, 255, 255, 0.22)),
+			rgba(236, 230, 212, 0.46);
+		clip-path: polygon(0 0, 100% 0, 97% 14%, 100% 28%, 97% 42%, 100% 57%, 97% 71%, 100% 86%, 97% 100%, 0 100%, 3% 86%, 0 71%, 3% 57%, 0 42%, 3% 28%, 0 14%);
+	}
+	.t-mitte {
+		top: -1.7cqh;
 		left: 50%;
-		width: 42%;
-		height: 3.4cqh;
-		transform: translateX(-50%) rotate(-3deg);
-		background: rgba(250, 240, 205, 0.72);
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+		width: 38%;
+		transform: translateX(-50%) rotate(var(--tr));
+	}
+	.t-ol {
+		top: 0.2cqh;
+		left: -6%;
+		transform: rotate(-40deg);
+	}
+	.t-or {
+		top: 0.2cqh;
+		right: -6%;
+		transform: rotate(40deg);
+	}
+	.t-ur {
+		bottom: 0.2cqh;
+		right: -6%;
+		transform: rotate(-40deg);
 	}
 	/* nur das Foto, ohne Polaroid-Rahmen – wie ein angepinnter Abzug */
-	.abzug {
-		border-radius: 2px;
-		box-shadow:
-			0 1px 2px rgba(0, 0, 0, 0.3),
-			0 8px 18px rgba(0, 0, 0, 0.38);
-	}
 	.gross-karte.nur-foto {
 		padding: 0;
 		background: none;
@@ -662,6 +724,10 @@
 	.gross-karte.nur-foto .hand {
 		color: #fff;
 		text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+	}
+	.gross-karte.weich,
+	.gross-karte .weich {
+		box-shadow: none;
 	}
 	.gross-karte {
 		padding: 2cqh 2cqh 0;
