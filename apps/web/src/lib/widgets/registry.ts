@@ -584,11 +584,12 @@ export const WIDGETS: Record<string, WidgetDef> = {
 	},
 	fotorahmen: {
 		type: 'fotorahmen', group: 'Basis', name: 'Fotorahmen', description: 'Eigene Fotos, Immich, Synology Photos, Google Fotos oder OneDrive – Vollbild, Karussell, Fotostapel, Collage oder Pinnwand, ideal als Bildschirmschoner',
-		icon: 'M3 5h18v14H3zM8 11a2 2 0 1 0 0-.01M21 17l-5-5-8 7', size: { w: 1280, h: 800 }, defaults: { quelle: 'viucore', ansicht: 'vollbild', einpassen: 'ganz', hintergrund: 'unscharf', intervall: '20', effekt: 'kenburns', reihenfolge: 'zufall', uhr: 'ja', rahmen: 'nein', wand: 'kork', gross: '15', pause: '6', notizen: 'ja' },
+		icon: 'M3 5h18v14H3zM8 11a2 2 0 1 0 0-.01M21 17l-5-5-8 7', size: { w: 1280, h: 800 }, defaults: { quelle: 'viucore', ansicht: 'vollbild', einpassen: 'ganz', hintergrund: 'unscharf', intervall: '20', effekt: 'kenburns', reihenfolge: 'zufall', uhr: 'ja', rahmen: 'nein', wand: 'kork', gross: '15', pause: '6', notizen: 'ja', karte: 'polaroid' },
 		fields: [
 			{ key: 'quelle', label: 'Fotos aus', kind: 'select', options: opt(['viucore', 'ViuCore-Album (Verwaltung → Fotos)'], ['immich', 'Immich-Album'], ['synology', 'Synology Photos'], ['google', 'Google Fotos'], ['onedrive', 'OneDrive']) },
 			{ key: 'ansicht', label: 'Ansicht', kind: 'select', options: opt(['vollbild', 'Vollbild'], ['karussell', 'Karussell'], ['stapel', 'Fotostapel (Sofortbilder)'], ['collage', 'Collage (3 Bilder)'], ['pinnwand', 'Pinnwand (ein Foto wird groß)']) },
 			{ key: 'wand', label: 'Pinnwand', kind: 'select', options: opt(['kork', 'Kork'], ['hell', 'Hell (Stoff)'], ['dunkel', 'Dunkel (Filz)'], ['transparent', 'Durchsichtig (Seitenhintergrund)']), show: (p) => p.ansicht === 'pinnwand' },
+			{ key: 'karte', label: 'Fotos als', kind: 'select', options: opt(['polaroid', 'Polaroid mit Notiz'], ['foto', 'Nur Foto (angepinnt)']), show: (p) => p.ansicht === 'pinnwand' },
 			{ key: 'gross', label: 'Groß zeigen für', kind: 'select', options: opt(['8', '8 Sekunden'], ['15', '15 Sekunden'], ['30', '30 Sekunden'], ['60', '1 Minute']), show: (p) => p.ansicht === 'pinnwand' },
 			{ key: 'pause', label: 'Pause dazwischen', kind: 'select', options: opt(['3', '3 Sekunden'], ['6', '6 Sekunden'], ['15', '15 Sekunden'], ['30', '30 Sekunden']), show: (p) => p.ansicht === 'pinnwand' },
 			{ key: 'notizen', label: 'Notizen unter den Fotos', kind: 'select', options: opt(['ja', 'Ja (Verwaltung → Fotos → Notizen)'], ['nein', 'Nein']), show: (p) => p.ansicht === 'pinnwand' || p.ansicht === 'stapel' },
@@ -598,6 +599,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
 			{ key: 'effekt', label: 'Übergang', kind: 'select', options: opt(['kenburns', 'Überblenden + langsam heranfahren'], ['zoom', 'Sanft heranzoomen'], ['gleiten', 'Hereingleiten'], ['blend', 'Nur überblenden']), show: (p) => !p.ansicht || p.ansicht === 'vollbild' },
 			{ key: 'reihenfolge', label: 'Reihenfolge', kind: 'select', options: opt(['zufall', 'Zufällig'], ['reihe', 'Der Reihe nach']) },
 			{ key: 'uhr', label: 'Uhrzeit einblenden', kind: 'select', options: opt(['ja', 'Ja'], ['nein', 'Nein']) },
+			{ key: 'wetterEntity', label: 'Wetter einblenden (optional)', kind: 'entity', domains: ['weather'] },
 			{ key: 'rahmen', label: 'Kanten', kind: 'select', options: opt(['nein', 'Randlos'], ['ja', 'Runde Ecken mit Schatten'], ['weich', 'Weiche Kanten (laufen aus)']), show: (p) => !p.ansicht || p.ansicht === 'vollbild' }
 		],
 		component: Fotorahmen

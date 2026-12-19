@@ -5,6 +5,9 @@
 	// Animationen nur über transform/opacity (flüssig auf älteren Tablets); Unschärfe nur als statischer Filter, nie backdrop-filter.
 	import { tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
+	import { useLive } from '#lib/live.svelte.ts';
+	import WxIcon from './WxIcon.svelte';
+	import { WX_TEXT } from './weather';
 
 	let {
 		quelle = 'viucore',
@@ -19,7 +22,9 @@
 		wand = 'kork',
 		gross = '15',
 		pause = '6',
-		notizen = 'ja'
+		notizen = 'ja',
+		karte = 'polaroid',
+		wetterEntity = ''
 	}: {
 		quelle?: string;
 		intervall?: string;
@@ -34,7 +39,14 @@
 		gross?: string;
 		pause?: string;
 		notizen?: string;
+		karte?: string;
+		wetterEntity?: string;
 	} = $props();
+	// Wetter neben der Uhr (optional, weather.*-Entität)
+	const live = useLive();
+	let wx = $derived(wetterEntity ? live.get(wetterEntity) : undefined);
+	let wxTemp = $derived(wx?.attributes.temperature as number | undefined);
+	let zeigeInfo = $derived(uhr === 'ja' || !!wx);
 
 	type Bild = { src: string; n: number };
 	let items = $state<string[]>([]);
@@ -119,10 +131,12 @@
 	const FREI_B = 420;
 	const FREI_H = 330;
 	let frei = $state({ w: 0, h: 0 });
+	let flaeche = $state({ w: 0, h: 0 }); // Größe der Pinnwand in px (für den Platz der Uhr)
 	function freiMessen() {
 		if (!brettEl) return;
 		const r = brettEl.getBoundingClientRect();
 		if (!r.width || !r.height) return;
+		if (Math.abs(flaeche.w - brettEl.offsetWidth) > 2 || Math.abs(flaeche.h - brettEl.offsetHeight) > 2) flaeche = { w: brettEl.offsetWidth, h: brettEl.offsetHeight };
 		const w = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, innerWidth - FREI_B)) / r.width;
 		const h = Math.max(0, Math.min(r.bottom, FREI_H) - Math.max(r.top, 0)) / r.height;
 		const neu = w > 0 && h > 0 ? { w: Math.min(0.6, w), h: Math.min(0.6, h) } : { w: 0, h: 0 };
@@ -137,6 +151,16 @@
 		addEventListener('resize', freiMessen);
 		return () => (ro.disconnect(), removeEventListener('resize', freiMessen));
 	});
+	// Uhr unten links freihalten (gleiche Maße wie die Uhr-Anzeige unten im Markup)
+	let uhrFrei = $derived.by(() => {
+		if (!zeigeInfo || !flaeche.w || !flaeche.h) return { w: 0, h: 0 };
+		const { w: W, h: H } = flaeche;
+		const zeit = Math.min(72, Math.max(28, 0.09 * H));
+		const datum = Math.min(20, Math.max(12, 0.024 * H));
+		const breite = 0.035 * W + Math.max((uhr === 'ja' ? zeit * 3.1 : 0) + (wx ? zeit * 2.3 : 0), datum * 16) + 24;
+		const hoehe = 0.04 * H + zeit + datum * 1.6 + 24;
+		return { w: Math.min(0.5, breite / W), h: Math.min(0.5, hoehe / H) };
+	});
 	const spalten = (m: number) => (m <= 3 ? m : m <= 6 ? 3 : m <= 8 ? 4 : 5);
 	/** Plätze im lockeren Raster; Zellen in der freien Ecke bleiben leer, sonst letzte Reihe mittig */
 	let plaetze = $derived.by(() => {
@@ -149,13 +173,14 @@
 			for (let r = 0; r < rows; r++)
 				for (let c = 0; c < cols; c++) {
 					const imFrei = frei.w > 0 && (c + 1) / cols > 1 - frei.w + 0.02 && r / rows < frei.h - 0.02;
-					if (!imFrei) zellen.push({ c, r });
+					const imUhr = uhrFrei.w > 0 && c / cols < uhrFrei.w - 0.02 && (r + 1) / rows > 1 - uhrFrei.h + 0.02;
+					if (!imFrei && !imUhr) zellen.push({ c, r });
 				}
 			if (zellen.length < k) continue;
 			const w = `min(${(76 / cols).toFixed(2)}cqw, ${(72 / rows / 1.1).toFixed(2)}cqh)`;
 			return zellen.slice(0, k).map(({ c, r }) => {
 				// ohne freie Ecke: letzte, unvollständige Reihe mittig
-				const inReihe = !frei.w && r === rows - 1 ? k - r * cols : cols;
+				const inReihe = !frei.w && !uhrFrei.w && r === rows - 1 ? k - r * cols : cols;
 				return { x: ((c + 0.5 + (cols - inReihe) / 2) / cols) * 100, y: ((r + 0.5) / rows) * 100, w };
 			});
 		}
@@ -290,10 +315,14 @@
 			{#each brett as b, i (b.n)}
 				{@const p = platz(i, brett.length, b.n)}
 				<div bind:this={karteEls[i]} class="pin-karte" class:weg={zoom?.i === i} style="left:{p.x}%;top:{p.y}%;width:{p.w};--r:{p.r}deg">
-					<div class="polaroid klein">
-						<img src={b.src + (b.src.includes('?') ? '&' : '?') + 'klein=1'} alt="" class="block aspect-[4/3] w-full object-cover" />
-						<p class="hand">{notiz(b.src)}</p>
-					</div>
+					{#if karte === 'foto'}
+						<img src={b.src + (b.src.includes('?') ? '&' : '?') + 'klein=1'} alt="" class="abzug block aspect-[4/3] w-full object-cover" />
+					{:else}
+						<div class="polaroid klein">
+							<img src={b.src + (b.src.includes('?') ? '&' : '?') + 'klein=1'} alt="" class="block aspect-[4/3] w-full object-cover" />
+							<p class="hand">{notiz(b.src)}</p>
+						</div>
+					{/if}
 					{#if b.n % 3 === 0}<span class="tape"></span>{:else}<span class="pin" style="--pc:{PINS[b.n % PINS.length]}"></span>{/if}
 				</div>
 			{/each}
@@ -302,9 +331,9 @@
 			<div class="pointer-events-none absolute inset-0 z-40 bg-black/55 transition-opacity duration-700" style="opacity:{zoom.phase === 'offen' ? 1 : 0}"></div>
 			<!-- großes Foto links neben der freien Ecke, damit Hinweise oben rechts lesbar bleiben -->
 			<div class="pointer-events-none absolute inset-0 z-50 grid place-items-center" style="right:{frei.w * 100}%">
-				<div bind:this={grossEl} class="polaroid gross-karte" style="transform:{zoom.phase === 'offen' ? 'rotate(-1.5deg)' : zoom.from};transition:{zoom.phase === 'start' ? 'none' : 'transform .95s cubic-bezier(.2,.8,.2,1)'}">
+				<div bind:this={grossEl} class="gross-karte {karte === 'foto' ? 'nur-foto' : 'polaroid'}" style="transform:{zoom.phase === 'offen' ? 'rotate(-1.5deg)' : zoom.from};transition:{zoom.phase === 'start' ? 'none' : 'transform .95s cubic-bezier(.2,.8,.2,1)'}">
 					<img src={zoom.b.src} alt="" class="block max-h-[68cqh]" style="max-width:{((1 - frei.w) * (frei.w ? 88 : 80)).toFixed(1)}cqw" />
-					<p class="hand">{notiz(zoom.b.src)}</p>
+					{#if karte !== 'foto' || notiz(zoom.b.src)}<p class="hand">{notiz(zoom.b.src)}</p>{/if}
 				</div>
 			</div>
 		{/if}
@@ -371,11 +400,21 @@
 			{failed ? tr('Fotos nicht erreichbar') : hinweis ? tr(hinweis) : quelle === 'viucore' || quelle === 'walldeck' ? tr('Noch keine Fotos – in der Verwaltung unter „Fotos“ hochladen') : tr('Keine Fotos aus dieser Quelle – in der Verwaltung unter „Fotos“ einrichten')}
 		</div>
 	{/if}
-	{#if uhr === 'ja'}
+	{#if zeigeInfo}
 		{#if ansicht !== 'pinnwand'}<div class="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[34cqh] bg-gradient-to-t from-black/55 to-transparent"></div>{/if}
 		<div class="pointer-events-none absolute bottom-[4cqh] left-[3.5cqw] z-30 text-white" style="text-shadow:0 2px 18px rgba(0,0,0,.6)">
-			<div class="font-mono leading-none font-medium tabular-nums" style="font-size:clamp(28px,9cqh,72px)">{now.toLocaleTimeString(gebiet(), { hour: '2-digit', minute: '2-digit' })}</div>
-			<div class="mt-1 opacity-90" style="font-size:clamp(12px,2.4cqh,20px)">{now.toLocaleDateString(gebiet(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+			<div class="flex items-center gap-[2.2cqh]">
+				{#if uhr === 'ja'}<div class="font-mono leading-none font-medium tabular-nums" style="font-size:clamp(28px,9cqh,72px)">{now.toLocaleTimeString(gebiet(), { hour: '2-digit', minute: '2-digit' })}</div>{/if}
+				{#if wx}
+					<div class="flex items-center gap-[1cqh] {uhr === 'ja' ? 'border-l border-white/30 pl-[2.2cqh]' : ''}" style="filter:drop-shadow(0 2px 10px rgba(0,0,0,.5))">
+						<WxIcon condition={wx.state} size={Math.round(Math.min(56, Math.max(24, 0.068 * (flaeche.h || 800))))} />
+						<span class="leading-none font-light" style="font-size:clamp(22px,6.6cqh,54px)">{wxTemp == null || isNaN(wxTemp) ? '–' : String(Math.round(wxTemp)).replace('-', '−')}°</span>
+					</div>
+				{/if}
+			</div>
+			<div class="mt-1 opacity-90" style="font-size:clamp(12px,2.4cqh,20px)">
+				{#if uhr === 'ja'}{now.toLocaleDateString(gebiet(), { weekday: 'long', day: 'numeric', month: 'long' })}{/if}{#if wx}{uhr === 'ja' ? ' · ' : ''}{tr(WX_TEXT[wx.state] ?? wx.state)}{/if}
+			</div>
 		</div>
 	{/if}
 </div>
@@ -603,6 +642,26 @@
 		transform: translateX(-50%) rotate(-3deg);
 		background: rgba(250, 240, 205, 0.72);
 		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+	}
+	/* nur das Foto, ohne Polaroid-Rahmen – wie ein angepinnter Abzug */
+	.abzug {
+		border-radius: 2px;
+		box-shadow:
+			0 1px 2px rgba(0, 0, 0, 0.3),
+			0 8px 18px rgba(0, 0, 0, 0.38);
+	}
+	.gross-karte.nur-foto {
+		padding: 0;
+		background: none;
+		box-shadow: none;
+	}
+	.gross-karte.nur-foto img {
+		border-radius: 3px;
+		box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+	}
+	.gross-karte.nur-foto .hand {
+		color: #fff;
+		text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
 	}
 	.gross-karte {
 		padding: 2cqh 2cqh 0;
