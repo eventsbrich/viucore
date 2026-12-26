@@ -1,8 +1,10 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { aktiviere, ausVorlage, deletePlan, getSpeicher, kopiere, savePlan } from '#lib/server/glutwerk.ts';
+import { getEinkauf, einkaufAnhaengen } from '#lib/server/einkauf.ts';
+import { getGlutKi, glutKiAufgaben, kiVorschlag } from '#lib/server/glutwerkki.ts';
+import { aktiviere, ausVorlage, deletePlan, getSpeicher, holePlan, kopiere, savePlan } from '#lib/server/glutwerk.ts';
 
-export const load: PageServerLoad = async () => getSpeicher();
+export const load: PageServerLoad = async () => ({ ...getSpeicher(), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
 
 const tu = (fn: (d: unknown) => { ok: string; id?: string }) => async ({ request }: { request: Request }) => {
 	try {
@@ -16,6 +18,22 @@ export const actions: Actions = {
 	save: tu((d) => ({ id: savePlan(d as object).id, ok: 'Plan gespeichert.' })),
 	vorlage: tu(() => ({ id: ausVorlage().id, ok: 'Vorlage angelegt. Bitte noch das Datum eintragen.' })),
 	kopie: tu((id) => ({ id: kopiere(String(id), '(2)').id, ok: 'Plan kopiert. Bitte noch das Datum eintragen.' })),
+	start: tu((d) => {
+		const p = savePlan(d as object);
+		aktiviere(p.id);
+		return { id: p.id, ok: 'Plan gespeichert. Er läuft jetzt auf den Tablets.' };
+	}),
+	einkauf: tu((id) => {
+		const n = einkaufAnhaengen(holePlan(String(id)).zutaten.split('\n'));
+		return { ok: n ? 'Zutaten auf den Einkaufszettel geschrieben.' : 'Alle Zutaten stehen schon auf dem Einkaufszettel.' };
+	}),
+	ki: async ({ request }) => {
+		try {
+			return { vorschlag: await kiVorschlag(JSON.parse(String((await request.formData()).get('json')))), ok: 'Vorschlag ist da. Bitte prüfen und dann speichern.' };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
 	del: tu((id) => (deletePlan(String(id)), { ok: 'Plan gelöscht.' })),
 	aktiv: tu((id) => (aktiviere(String(id)), { ok: id ? 'Der Plan läuft jetzt auf den Tablets.' : 'Der Plan ist von den Tablets genommen.' }))
 };

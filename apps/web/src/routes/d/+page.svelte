@@ -19,6 +19,7 @@
 	import { useTheme } from '#lib/theme.svelte.ts';
 	import EventLayer from '#lib/EventLayer.svelte';
 	import VoiceLayer from '#lib/VoiceLayer.svelte';
+	import { zettel } from '#lib/einkauf.svelte.ts';
 	import UpdateSchild from '#lib/UpdateSchild.svelte';
 	import type { EventShow } from '#lib/ereignisse.ts';
 
@@ -317,6 +318,8 @@
 		app = w.ViuCoreApp ?? w.WallDeckApp ?? null; // WallDeckApp = alte App bis zum Umstieg
 		if (app) report(); // Akku/Version gleich an die Verwaltung
 		const lift = installKeyboardLift();
+		// Einkaufszettel auch dann mit der App abgleichen, wenn gerade eine andere Seite zu sehen ist
+		const zettelAus = data.mode === 'active' && Object.values(data.pages).some((p) => p.layout.widgets.some((x) => x.type === 'einkaufszettel')) ? zettel.start() : null;
 		// Befehlskanal vom Server
 		let es: EventSource | null = null;
 		let reloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -407,6 +410,7 @@
 		keepAwake();
 		return () => {
 			lift();
+			zettelAus?.();
 			es?.close();
 			cancelAnimationFrame(fpsRaf);
 			live.stop();

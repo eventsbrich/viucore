@@ -64,6 +64,7 @@ import GlutVerlauf from './GlutVerlauf.svelte';
 import GlutKammer from './GlutKammer.svelte';
 import GlutAblauf from './GlutAblauf.svelte';
 import GlutRezept from './GlutRezept.svelte';
+import Einkaufszettel from './Einkaufszettel.svelte';
 import { ACCENT_OPTIONS, ICON_OPTIONS, ICONS } from './util';
 import { reihen, type Detail } from './detail';
 import { LOOKS } from '#lib/menu.ts';
@@ -553,6 +554,15 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		fields: [],
 		component: GlutRezept
 	},
+	einkaufszettel: {
+		type: 'einkaufszettel', group: 'Info', name: 'Einkaufszettel', description: 'Abhaken und ergänzen – in der Android-App auch ohne Verbindung, gleicht später ab',
+		icon: 'M6 6h15l-1.5 9h-12zM6 6L5 3H2M9 20a1 1 0 1 0 0-.01M18 20a1 1 0 1 0 0-.01', size: { w: 360, h: 520 }, defaults: { title: '', color: 'gruen' },
+		fields: [
+			{ key: 'title', label: 'Überschrift', kind: 'text', placeholder: 'leer = Einkaufszettel' },
+			{ key: 'color', label: 'Farbe', kind: 'select', options: ACCENT_OPTIONS }
+		],
+		component: Einkaufszettel
+	},
 	topliste: {
 		type: 'topliste', group: 'Info', name: 'Top-10-Liste', description: 'Automatisch: Geräte mit den niedrigsten Akkuständen oder alle anstehenden Updates',
 		icon: 'M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1', size: { w: 400, h: 440 },
@@ -874,7 +884,8 @@ export const WIDGETS: Record<string, WidgetDef> = {
 			{ key: 'humidityEntity', label: 'Luftfeuchte', kind: 'entity', domains: ['sensor'], optional: true },
 			{ key: 'co2Entity', label: 'CO₂', kind: 'entity', domains: ['sensor'], optional: true }
 		],
-		component: Room
+		component: Room,
+		detail: (p) => ({ titel: String(p.name ?? ''), reihen: reihen([p.tempEntity, 'Temperatur'], [p.humidityEntity, 'Luftfeuchte'], [p.co2Entity, 'CO₂']) })
 	},
 	wifi: {
 		type: 'wifi', group: 'Info', name: 'Gäste-WLAN', description: 'QR-Code: Handy drauf halten und verbunden',

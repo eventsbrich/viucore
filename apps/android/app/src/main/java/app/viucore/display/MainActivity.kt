@@ -33,7 +33,9 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.concurrent.thread
 import kotlin.math.abs
 
 /**
@@ -57,6 +59,7 @@ class MainActivity : Activity() {
 
     private var cpuLock: PowerManager.WakeLock? = null
     private val retry = Runnable { start() }
+    private var pruefung = 0
     private val menuRunnable = Runnable { showMenu() }
     private var downX = 0f
     private var downY = 0f
@@ -168,11 +171,48 @@ class MainActivity : Activity() {
     fun start() {
         main.removeCallbacks(retry)
         val b = base
+        if (b != null && handy && hatEinkauf()) {
+            erreichbarDannLaden(b)
+            return
+        }
         web.loadUrl(if (b == null) "${ASSET}setup.html" else "$b/d")
     }
 
-    private fun showOffline() {
-        web.loadUrl("${ASSET}offline.html")
+    /** Steht noch etwas auf dem gespeicherten Einkaufszettel? */
+    private fun hatEinkauf(): Boolean = try {
+        val l = JSONArray(prefs.getString(KEY_EINKAUF, "[]"))
+        (0 until l.length()).any { !l.getJSONObject(it).optBoolean("weg") }
+    } catch (e: Exception) {
+        false
+    }
+
+    /**
+     * Unterwegs (Supermarkt) ist ViuCore nicht erreichbar, und die WebView wartet darauf sehr lange.
+     * Mit Einkaufszettel deshalb erst kurz nachsehen; ohne Antwort kommt gleich die Offline-Seite mit dem Zettel.
+     */
+    private fun erreichbarDannLaden(b: String) {
+        val nr = ++pruefung
+        thread {
+            val da = try {
+                val c = Widgets.verbindung(applicationContext, "$b/api/health")
+                try {
+                    c.responseCode == 200
+                } finally {
+                    c.disconnect()
+                }
+            } catch (e: Exception) {
+                false
+            }
+            main.post {
+                if (nr != pruefung || isFinishing || isDestroyed || base != b) return@post
+                if (da) web.loadUrl("$b/d") else showOffline(behalten = true)
+            }
+        }
+    }
+
+    /** behalten: schon sichtbare Offline-Seite nicht neu laden (sonst geht Getipptes verloren) */
+    private fun showOffline(behalten: Boolean = false) {
+        if (!behalten || !pageUrl.startsWith("${ASSET}offline.html")) web.loadUrl("${ASSET}offline.html")
         main.removeCallbacks(retry)
         main.postDelayed(retry, 15_000)
     }
@@ -185,7 +225,7 @@ class MainActivity : Activity() {
 
     fun resetServer() {
         Tls.reset(this)
-        prefs.edit().remove(KEY_BASE).apply()
+        prefs.edit().remove(KEY_BASE).remove(KEY_EINKAUF).apply()
         start()
     }
 

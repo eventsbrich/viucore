@@ -81,6 +81,15 @@ class Bridge(private val a: MainActivity) {
         if (kiosk() || asset()) ui { a.showMenu() }
     }
 
+    /** Einkaufszettel auf dem Gerät: damit er auch ohne Verbindung zu ViuCore da ist (JSON-Liste) */
+    @JavascriptInterface
+    fun einkauf(): String = if (kiosk() || asset()) a.prefs.getString(KEY_EINKAUF, "[]") ?: "[]" else "[]"
+
+    @JavascriptInterface
+    fun einkaufMerken(json: String) {
+        if ((kiosk() || asset()) && json.length < 300_000) a.prefs.edit().putString(KEY_EINKAUF, json).apply()
+    }
+
     @JavascriptInterface
     fun reload() {
         if (kiosk() || asset()) ui { a.start() }

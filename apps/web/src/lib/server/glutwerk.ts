@@ -19,6 +19,8 @@ const finde = (s: Speicher, id: string) => {
 	return p;
 };
 
+export const holePlan = (id: string) => finde(getSpeicher(), id);
+
 export function savePlan(roh: Partial<Glutwerk>): Glutwerk {
 	const s = getSpeicher();
 	const p = pruefe(roh);

@@ -5,6 +5,7 @@ import android.net.Uri
 
 const val ASSET = "file:///android_asset/"
 const val KEY_BASE = "base"
+const val KEY_EINKAUF = "einkauf"
 
 /** Gleiches Schema, gleicher Host, gleicher Port */
 fun sameOrigin(url: String, base: String): Boolean {

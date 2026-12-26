@@ -14,6 +14,21 @@
 	code { font: 16px ui-monospace, monospace; color: #c1b6ff; }
 	.row { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
 	button { font-size: 17px; font-weight: 600; padding: 14px 20px; border-radius: 14px; border: 0; background: rgba(255,255,255,.1); color: #f6f7f9; }
+	#zettel { display: none; text-align: left; width: 100%; max-width: 560px; }
+	body.liste { place-items: start center; height: auto; min-height: 100%; }
+	body.liste main { width: 100%; max-width: 560px; }
+	body.liste h1 { font-size: 18px; }
+	body.liste #info { display: none; }
+	body.liste #zettel { display: block; }
+	body.liste #change { display: none; }
+	h2 { font-size: 24px; margin: 24px 0 10px; }
+	#zettel form { display: flex; gap: 8px; margin-bottom: 10px; }
+	#zettel input { flex: 1; min-width: 0; font-size: 17px; padding: 12px 14px; border-radius: 14px; border: 0; background: rgba(255,255,255,.1); color: #f6f7f9; }
+	#zettel ul { list-style: none; margin: 0; padding: 0; }
+	#zettel li button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 4px; background: none; font-weight: 400; text-align: left; border-radius: 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+	.kreis { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); display: grid; place-items: center; font-size: 16px; color: #0b0e14; }
+	.ok .kreis { background: #8ff0c4; border-color: #8ff0c4; }
+	.ok .txt { text-decoration: line-through; opacity: .5; }
 	.primary { background: #c1b6ff; color: #0b0e14; }
 </style>
 </head>
@@ -26,6 +41,12 @@
 		<button class="primary" id="retry">Jetzt erneut versuchen</button>
 		<button id="change">Server ändern</button>
 	</div>
+	<section id="zettel">
+		<h2>Einkaufszettel</h2>
+		<form><input id="neu" maxlength="160" placeholder="Was fehlt noch?" aria-label="Was fehlt noch?" /><button aria-label="Auf den Zettel">+</button></form>
+		<ul></ul>
+		<p>Änderungen bleiben auf dem Handy und werden zu Hause abgeglichen.</p>
+	</section>
 </main>
 <script>
 	const app = window.ViuCoreApp;
@@ -34,6 +55,42 @@
 	setInterval(() => { if (s > 0) document.getElementById('sec').textContent = --s; }, 1000);
 	document.getElementById('retry').onclick = () => app.reload();
 	document.getElementById('change').onclick = () => app.resetServer();
+
+	// Einkaufszettel: Kopie in der App, gleiche Regeln wie im Widget (jede Änderung trägt ihre Zeit)
+	let items = [];
+	try { items = JSON.parse(app.einkauf()) || []; } catch (e) {}
+	const merken = () => { app.einkaufMerken(JSON.stringify(items)); zeigen(); };
+	function zeigen() {
+		const ul = document.querySelector('#zettel ul');
+		ul.textContent = '';
+		const da = items.filter((i) => !i.weg);
+		for (const i of [...da.filter((x) => !x.ok), ...da.filter((x) => x.ok)]) {
+			const li = document.createElement('li');
+			const b = document.createElement('button');
+			const k = document.createElement('span');
+			const t = document.createElement('span');
+			if (i.ok) li.className = 'ok';
+			k.className = 'kreis';
+			k.textContent = i.ok ? '✓' : '';
+			t.className = 'txt';
+			t.textContent = i.text;
+			b.setAttribute('aria-pressed', String(!!i.ok));
+			b.append(k, t);
+			b.onclick = () => { i.ok = !i.ok; i.ts = Date.now(); merken(); };
+			li.append(b);
+			ul.append(li);
+		}
+	}
+	if (items.some((i) => !i.weg)) { document.body.classList.add('liste'); zeigen(); }
+	document.querySelector('#zettel form').onsubmit = (e) => {
+		e.preventDefault();
+		const f = document.getElementById('neu');
+		const text = f.value.replace(/\s+/g, ' ').trim();
+		f.value = '';
+		if (!text) return;
+		items.push({ id: 'g-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10), text, ok: false, weg: false, ts: Date.now() });
+		merken();
+	};
 </script>
 </body>
 </html>

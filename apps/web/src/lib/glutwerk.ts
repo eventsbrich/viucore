@@ -146,3 +146,53 @@ export const VORLAGE: Glutwerk = {
 		s('18:00', 'Tisch', '', 'Servieren')
 	]
 };
+
+// ---------- Zielzeit: vom Servieren aus zurückgerechnet ----------
+// Rechnet nur mit Kalendertag und Uhrzeit (intern UTC), damit die Zeitzone des Servers keine Rolle spielt.
+const TAG_MIN = 1440;
+const minuten = (z: string) => Number(z.slice(0, 2)) * 60 + Number(z.slice(3, 5));
+const zielMin = (datum: string, zeit: string) => Date.parse(datum + 'T00:00Z') / 60_000 + minuten(zeit);
+const alsDatum = (m: number) => new Date(m * 60_000).toISOString().slice(0, 10);
+const alsZeit = (m: number) => new Date(m * 60_000).toISOString().slice(11, 16);
+export const zielOk = (datum: string, zeit: string) => /^\d{4}-\d{2}-\d{2}$/.test(datum) && !Number.isNaN(Date.parse(datum)) && ZEIT.test(zeit);
+
+/** Schritte mit „Minuten vor dem Servieren“ in Uhrzeiten umrechnen (nach Zeit sortiert, Lücken unter 24 Stunden) */
+export function rueckwaerts(liste: (Omit<Schritt, 'zeit'> & { vor: number })[], datum: string, zeit: string): { datum: string; schritte: Schritt[] } {
+	const ziel = zielMin(datum, zeit);
+	const sortiert = [...liste].sort((a, b) => b.vor - a.vor);
+	return {
+		datum: sortiert.length ? alsDatum(ziel - sortiert[0].vor) : datum,
+		schritte: sortiert.map(({ vor, ...s }) => ({ ...s, zeit: alsZeit(ziel - vor) }))
+	};
+}
+/** Ganzen Plan so verschieben, dass der letzte Schritt genau zur Zielzeit liegt */
+export function aufZiel(schritte: Schritt[], datum: string, zeit: string): { datum: string; schritte: Schritt[] } {
+	if (!schritte.length) return { datum, schritte };
+	let tag = 0;
+	const abs = schritte.map((s, i) => {
+		if (i && s.zeit < schritte[i - 1].zeit) tag++;
+		return tag * TAG_MIN + minuten(s.zeit);
+	});
+	const versatz = zielMin(datum, zeit) - abs[abs.length - 1];
+	return { datum: alsDatum(abs[0] + versatz), schritte: schritte.map((s, i) => ({ ...s, zeit: alsZeit(abs[i] + versatz) })) };
+}
+
+/** Antwortzeilen der KI lesen: „Minuten vor dem Servieren | Ort | Soll | Text“ */
+export function leseKiSchritte(roh: string): (Omit<Schritt, 'zeit'> & { vor: number })[] {
+	const out: (Omit<Schritt, 'zeit'> & { vor: number })[] = [];
+	for (const z of roh.split('\n')) {
+		const t = z.split('|').map((x) => x.trim());
+		const vor = Number(t[0]?.replace(/^[^\d]*/, '').match(/^\d+/)?.[0]);
+		if (t.length < 4 || !t[0] || !Number.isFinite(vor)) continue;
+		const text = t.slice(3).join(' ').slice(0, 160);
+		if (!text) continue;
+		const ort: Ort = /^(kammer\s*)?1$/i.test(t[1]) ? 'a' : /^(kammer\s*)?2$/i.test(t[1]) ? 'b' : '';
+		const soll = t[2].toLowerCase().replace(/°\s*c?|\s/g, '').replace('–', '-');
+		out.push({ vor, ort, wo: ort ? '' : t[1].replace(/^-$/, '').slice(0, 40), soll: ort && parseSoll(soll) !== undefined ? soll : '', text });
+	}
+	out.sort((a, b) => b.vor - a.vor);
+	if (out.length && out[out.length - 1].vor !== 0) out.push({ vor: 0, ort: '', wo: 'Tisch', soll: '', text: 'Servieren' });
+	// Lücken ab 24 Stunden lassen sich nicht als Uhrzeit-Folge darstellen: alles davor weglassen
+	for (let i = out.length - 1; i > 0; i--) if (out[i - 1].vor - out[i].vor >= TAG_MIN) return out.slice(i);
+	return out.slice(-60);
+}
