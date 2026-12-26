@@ -50,7 +50,7 @@ const TOKEN_PATHS = ['/mcp'];
 // Ohne Anmeldung, aber mit Geräte-Cookie (oder um eins zu bekommen)
 const DEVICE_ENTRY = ['/d', '/api/device/stream'];
 // Nur für gekoppelte Tablets; welche Entitäten erlaubt sind, prüfen die Endpunkte selbst (mayUse)
-const DEVICE_OK = ['/api/stream', '/api/call', '/api/forecast', '/api/history', '/api/calendar', '/api/todo', '/api/ha-image', '/api/device/state', '/api/device/https', '/api/device/widget', '/api/device/widget/liste', '/api/device/auto', '/api/assist', '/api/alexa', '/api/house', '/api/house/net', '/api/webhook/fire', '/api/strompreis', '/api/familie', '/api/hardware', '/api/hardware/systeme', '/api/netzwerk', '/api/verlauf', '/api/geraete', '/api/geraete/quittieren', '/api/sprache', '/api/sprache/ton', '/api/device/update'];
+const DEVICE_OK = ['/api/stream', '/api/call', '/api/forecast', '/api/history', '/api/calendar', '/api/todo', '/api/ha-image', '/api/device/state', '/api/device/https', '/api/device/widget', '/api/device/widget/liste', '/api/device/auto', '/api/assist', '/api/alexa', '/api/house', '/api/house/net', '/api/webhook/fire', '/api/strompreis', '/api/familie', '/api/glutwerk', '/api/hardware', '/api/hardware/systeme', '/api/netzwerk', '/api/verlauf', '/api/geraete', '/api/geraete/quittieren', '/api/sprache', '/api/sprache/ton', '/api/device/update'];
 // Schreibende Anfragen, die auch „Nur anzeigen“-Tablets stellen dürfen (eigener Status, Sprachausgabe) oder die das selbst prüfen
 const NUR_ANZEIGEN_OK = ['/api/device/state', '/api/sprache', '/api/assist', '/api/alexa', '/api/webhook/fire', '/api/device/update'];
 

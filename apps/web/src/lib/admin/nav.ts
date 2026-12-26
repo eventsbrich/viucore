@@ -29,6 +29,7 @@ export const NAV: NavGroup[] = [
 			{ href: '/admin/design', label: 'Design', icon: 'M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 21 9.8C21 6 17 3 12 3zM7.5 12a1 1 0 1 0 0-.01M10 8a1 1 0 1 0 0-.01M15 8a1 1 0 1 0 0-.01', roles: ED },
 			{ href: '/admin/haus', label: 'Haus & Netzwerk', icon: 'M3 11l9-8 9 8M5 10v10h14V10M9.5 15.5a3.5 3.5 0 0 1 5 0M12 18h.01', roles: ED },
 			{ href: '/admin/familie', label: 'Familie', icon: 'M9 7a3 3 0 1 0 0-.01M17 9a2 2 0 1 0 0-.01M3 20a6 6 0 0 1 12 0M15 20a4 4 0 0 1 6-3.5', roles: ED },
+			{ href: '/admin/glutwerk', label: 'Glutwerk', icon: 'M12 22c4 0 7-2.7 7-7 0-3.5-2.5-6-4-8-.5 2-1.5 3-3 3 .5-3-1-6-3-8 0 4-4 7-4 13 0 4.3 3 7 7 7z', roles: ED },
 			{ href: '/admin/fotos', label: 'Fotos', icon: 'M3 5h18v14H3zM8 11a2 2 0 1 0 0-.01M21 17l-5-5-8 7', roles: ED },
 			{ href: '/admin/menues', label: 'Menüs', icon: 'M3 6h18M3 12h18M3 18h12', roles: ED },
 			{ href: '/admin/bildschirme', label: 'Bildschirmgrößen', icon: 'M3 5h18v11H3zM8 20h8M12 16v4', roles: ED }

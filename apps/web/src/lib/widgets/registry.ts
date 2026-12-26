@@ -60,6 +60,10 @@ import House3D from './House3D.svelte';
 import NetDevices from './NetDevices.svelte';
 import Internet from './Internet.svelte';
 import Flow from './Flow.svelte';
+import GlutVerlauf from './GlutVerlauf.svelte';
+import GlutKammer from './GlutKammer.svelte';
+import GlutAblauf from './GlutAblauf.svelte';
+import GlutRezept from './GlutRezept.svelte';
 import { ACCENT_OPTIONS, ICON_OPTIONS, ICONS } from './util';
 import { reihen, type Detail } from './detail';
 import { LOOKS } from '#lib/menu.ts';
@@ -142,6 +146,7 @@ function internetAutofill(prefix: string, all: EntityInfo[]): Record<string, str
 
 const opt = (...pairs: [string, string][]) => pairs.map(([value, label]) => ({ value, label }));
 const SENSORS = ['sensor', 'number', 'input_number', 'counter'];
+const GLUT_FARBEN = [...ACCENT_OPTIONS, { value: 'orange', label: 'Orange' }, { value: 'gelb', label: 'Gelb' }];
 const POWER = ['sensor'];
 const VERLASSEN_EXTRA = ['light', 'switch', 'fan', 'input_boolean', 'media_player', 'binary_sensor', 'cover', 'lock'];
 
@@ -510,6 +515,43 @@ export const WIDGETS: Record<string, WidgetDef> = {
 			{ key: 'tage', label: 'Tage', kind: 'select', options: opt(['3', '3 Tage'], ['5', '5 Tage'], ['7', '7 Tage']) }
 		],
 		component: Essensplan
+	},
+	glutverlauf: {
+		type: 'glutverlauf', group: 'Info', name: 'Glutwerk: Verlauf', description: 'Grill-Zeitplan als Diagramm: Soll- und Isttemperatur beider Kammern',
+		icon: 'M3 3v18h18M7 16V9h5v3h5V8', size: { w: 900, h: 440 }, defaults: { farbeA: 'orange', farbeB: 'tuerkis' },
+		fields: [
+			{ key: 'kammerAEntity', label: 'Temperatur Kammer 1', kind: 'entity', domains: SENSORS, optional: true },
+			{ key: 'kammerBEntity', label: 'Temperatur Kammer 2', kind: 'entity', domains: SENSORS, optional: true },
+			{ key: 'farbeA', label: 'Farbe Kammer 1', kind: 'select', options: GLUT_FARBEN },
+			{ key: 'farbeB', label: 'Farbe Kammer 2', kind: 'select', options: GLUT_FARBEN }
+		],
+		component: GlutVerlauf
+	},
+	glutkammer: {
+		type: 'glutkammer', group: 'Info', name: 'Glutwerk: Kammer', description: 'Eine Grillkammer: Ist, Soll laut Zeitplan, Abweichung und nächster Schritt',
+		icon: ICONS.flamme, size: { w: 290, h: 260 }, defaults: { kammer: 'a', toleranz: 10, color: 'orange' },
+		fields: [
+			{ key: 'kammer', label: 'Kammer', kind: 'select', options: opt(['a', 'Kammer 1'], ['b', 'Kammer 2']) },
+			{ key: 'entity', label: 'Temperatur', kind: 'entity', domains: SENSORS, optional: true },
+			{ key: 'toleranz', label: 'Erlaubte Abweichung', kind: 'range', min: 0, max: 30, step: 1, def: 10, unit: '°' },
+			{ key: 'color', label: 'Farbe', kind: 'select', options: GLUT_FARBEN }
+		],
+		component: GlutKammer
+	},
+	glutablauf: {
+		type: 'glutablauf', group: 'Info', name: 'Glutwerk: Ablauf', description: 'Alle Schritte des Grill-Zeitplans, der laufende hervorgehoben',
+		icon: 'M10 6h11M10 12h11M10 18h11M4 6h.01M4 12h.01M4 18h.01', size: { w: 420, h: 440 }, defaults: { farbeA: 'orange', farbeB: 'tuerkis' },
+		fields: [
+			{ key: 'farbeA', label: 'Farbe Kammer 1', kind: 'select', options: GLUT_FARBEN },
+			{ key: 'farbeB', label: 'Farbe Kammer 2', kind: 'select', options: GLUT_FARBEN }
+		],
+		component: GlutAblauf
+	},
+	glutrezept: {
+		type: 'glutrezept', group: 'Info', name: 'Glutwerk: Rezept', description: 'Zutaten und Zubereitung des aktiven Grill-Plans',
+		icon: 'M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6M9 16h4', size: { w: 420, h: 440 }, defaults: {},
+		fields: [],
+		component: GlutRezept
 	},
 	topliste: {
 		type: 'topliste', group: 'Info', name: 'Top-10-Liste', description: 'Automatisch: Geräte mit den niedrigsten Akkuständen oder alle anstehenden Updates',
