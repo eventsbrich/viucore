@@ -4,7 +4,7 @@ import { geraeteMitWidget } from '#lib/server/devices.ts';
 import { getEinkauf, einkaufAnhaengen } from '#lib/server/einkauf.ts';
 import { getGlutKi, glutKiAufgaben, kiVorschlag } from '#lib/server/glutwerkki.ts';
 import { getWarnung, handyListe, saveWarnung, testMeldung } from '#lib/server/glutwarnung.ts';
-import { aktiviere, ausVorlage, beendeTest, deletePlan, getSpeicher, getTest, holePlan, kopiere, savePlan, starteTest } from '#lib/server/glutwerk.ts';
+import { aktiviere, beendeTest, deletePlan, getSpeicher, getTest, holePlan, kopiere, savePlan, setzeFavorit, starteTest } from '#lib/server/glutwerk.ts';
 
 export const load: PageServerLoad = async () => ({ ...getSpeicher(), test: getTest(), warnung: getWarnung(), handys: await handyListe(), sichtbar: geraeteMitWidget((t) => t.startsWith('glut')), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
 
@@ -18,7 +18,7 @@ const tu = (fn: (d: unknown) => { ok: string; id?: string }) => async ({ request
 
 export const actions: Actions = {
 	save: tu((d) => ({ id: savePlan(d as object).id, ok: 'Plan gespeichert.' })),
-	vorlage: tu(() => ({ id: ausVorlage().id, ok: 'Vorlage angelegt. Bitte noch das Datum eintragen.' })),
+	favorit: tu((d) => (setzeFavorit(String((d as { id: string }).id), (d as { an: boolean }).an === true), { ok: '' })),
 	kopie: tu((id) => ({ id: kopiere(String(id), '(2)').id, ok: 'Plan kopiert. Bitte noch das Datum eintragen.' })),
 	start: tu((d) => {
 		const p = savePlan(d as object);

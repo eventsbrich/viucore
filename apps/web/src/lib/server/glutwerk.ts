@@ -1,14 +1,15 @@
 // Speicher für Grill-Zeitpläne samt Rezept. Einer ist aktiv und erscheint in den Glutwerk-Widgets.
 import { randomUUID } from 'node:crypto';
 import { getSetting, setSetting } from './db';
-import { LEER, VORLAGE, mitZeit, pruefe, type Glutwerk } from '../glutwerk';
+import { LEER, mitZeit, pruefe, type Glutwerk, type PlanStat } from '../glutwerk';
 
 const KEY = 'glutwerk';
 interface Speicher {
 	aktiv: string;
 	plaene: Glutwerk[];
+	stat: Record<string, PlanStat>;
 }
-export const getSpeicher = (): Speicher => ({ aktiv: '', plaene: [], ...getSetting<Partial<Speicher>>(KEY, {}) });
+export const getSpeicher = (): Speicher => ({ aktiv: '', plaene: [], stat: {}, ...getSetting<Partial<Speicher>>(KEY, {}) });
 export function getGlutwerk(): Glutwerk {
 	const s = getSpeicher();
 	return { ...LEER, ...s.plaene.find((p) => p.id === s.aktiv) };
@@ -32,12 +33,14 @@ export function savePlan(roh: Partial<Glutwerk>): Glutwerk {
 		p.id = randomUUID();
 		s.plaene.push(p);
 	}
+	s.stat[p.id] = { ...s.stat[p.id], geaendert: Date.now() };
 	setSetting(KEY, s);
 	return p;
 }
 export function deletePlan(id: string) {
 	const s = getSpeicher();
-	setSetting(KEY, { aktiv: s.aktiv === id ? '' : s.aktiv, plaene: s.plaene.filter((p) => p.id !== id) });
+	delete s.stat[id];
+	setSetting(KEY, { aktiv: s.aktiv === id ? '' : s.aktiv, plaene: s.plaene.filter((p) => p.id !== id), stat: s.stat });
 }
 /** Plan auf die Tablets schalten; leere id = keinen zeigen */
 export function aktiviere(id: string) {
@@ -50,7 +53,21 @@ export const kopiere = (id: string, zusatz: string) => {
 	const p = finde(getSpeicher(), id);
 	return savePlan({ ...p, id: '', datum: '', name: `${p.name.slice(0, 50)} ${zusatz}` });
 };
-export const ausVorlage = () => savePlan(VORLAGE);
+export function setzeFavorit(id: string, an: boolean) {
+	const s = getSpeicher();
+	finde(s, id);
+	s.stat[id] = { ...s.stat[id], favorit: an };
+	setSetting(KEY, s);
+}
+/** Hintergrund-Job: Ist der aktive Plan in den letzten 24 Stunden zu Ende gelaufen, zählt er einmal als gegrillt */
+export function zaehleGegrillt(jetzt = Date.now()) {
+	const s = getSpeicher();
+	const p = s.plaene.find((x) => x.id === s.aktiv);
+	const ende = p && mitZeit(p).at(-1)?.t;
+	if (!p || !ende || jetzt < ende || jetzt - ende > 86_400_000 || s.stat[p.id]?.gegrillt?.includes(p.datum)) return;
+	s.stat[p.id] = { ...s.stat[p.id], gegrillt: [...(s.stat[p.id]?.gegrillt ?? []), p.datum].slice(-200) };
+	setSetting(KEY, s);
+}
 
 // ---------- Testlauf: ganzer Plan im Zeitraffer mit erfundenen Temperaturen ----------
 // Nur im Speicher und nur Anzeige: weder Home Assistant noch der gespeicherte Plan werden verändert, ein Neustart beendet ihn.

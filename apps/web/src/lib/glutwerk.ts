@@ -23,6 +23,13 @@ export interface Glutwerk {
 }
 export const LEER: Glutwerk = { id: '', name: 'Glutwerk', datum: '', kammerA: 'Kammer 1', kammerB: 'Kammer 2', schritte: [], portionen: '', zutaten: '', zubereitung: '' };
 
+/** Merkmale je Plan für die Liste in der Verwaltung */
+export interface PlanStat {
+	favorit?: boolean;
+	gegrillt?: string[]; // Tage (JJJJ-MM-TT), an denen der Plan zu Ende gelaufen ist
+	geaendert?: number;
+}
+
 export interface SollWert {
 	lo: number;
 	hi: number;
