@@ -9,6 +9,7 @@ export interface Schritt {
 	wo: string;
 	soll: string; // '' = unverändert, '120', '110-120' oder 'aus'
 	text: string;
+	t?: number; // feste Zeit (ms), nur im manuellen Modus
 }
 export interface Glutwerk {
 	id: string;
@@ -20,7 +21,16 @@ export interface Glutwerk {
 	portionen: string;
 	zutaten: string; // eine je Zeile
 	zubereitung: string; // ein Absatz je Zeile
+	manuell?: { seit: number }; // nur in der Anzeige: Sollwerte kommen vom Tablet statt aus dem Zeitplan
 }
+/** Am Tablet gesetzter Sollwert: Grad als Text oder 'aus' */
+export interface ManuellSchritt {
+	t: number;
+	ort: 'a' | 'b';
+	soll: string;
+}
+export const MANUELL_MIN = 40;
+export const MANUELL_MAX = 400;
 export const LEER: Glutwerk = { id: '', name: 'Glutwerk', datum: '', kammerA: 'Kammer 1', kammerB: 'Kammer 2', schritte: [], portionen: '', zutaten: '', zubereitung: '' };
 
 /** Merkmale je Plan für die Liste in der Verwaltung */
@@ -66,6 +76,7 @@ export function pruefe(p: Partial<Glutwerk>): Glutwerk {
 export type SchrittZeit = Schritt & { t: number; tag: number };
 /** Schritte mit echter Zeit (ms); springt die Uhrzeit zurück, beginnt der nächste Tag */
 export function mitZeit(p: Glutwerk): SchrittZeit[] {
+	if (p.manuell) return p.schritte.map((s) => ({ ...s, tag: 0, t: s.t ?? 0 }));
 	if (!p.datum) return [];
 	const [j, m, d] = p.datum.split('-').map(Number);
 	let tag = 0;

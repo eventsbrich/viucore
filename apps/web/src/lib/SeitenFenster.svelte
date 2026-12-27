@@ -48,8 +48,8 @@
 <div class="fixed inset-0 z-[65] grid place-items-center" role="dialog" aria-modal="true" aria-label={titel} onclick={halten} onkeydown={(e) => { e.stopPropagation(); if (e.key === 'Escape') schliessen(); }} tabindex="-1">
 	<button type="button" tabindex="-1" aria-label={tr('Schließen')} class="schleier absolute inset-0 h-full w-full cursor-default" class:offen onclick={schliessen}></button>
 	<div bind:this={panel} class="wd-card fenster relative flex max-h-[94vh] flex-col overflow-hidden" class:offen style="background:{light ? '#fbfbfd' : '#161a24'};padding:0 {schmal ? 6 : RAND}px {RAND}px">
-		<header class="flex shrink-0 items-center justify-between gap-4 pl-2" style="height:{KOPF}px">
-			<h2 class="truncate text-[24px] font-semibold">{titel}</h2>
+		<header class="flex w-0 min-w-full shrink-0 items-center justify-between gap-4 pl-2" style="height:{KOPF}px">
+			<h2 class="min-w-0 truncate text-[24px] font-semibold">{titel}</h2>
 			<button bind:this={zuKnopf} type="button" class="wd-btn h-14 w-14 shrink-0 text-[28px]" aria-label={tr('Schließen')} onclick={schliessen}>×</button>
 		</header>
 		<div class="min-h-0 overscroll-contain {rollen ? 'overflow-y-auto' : 'overflow-hidden'}">

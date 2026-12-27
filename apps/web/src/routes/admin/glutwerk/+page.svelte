@@ -164,6 +164,9 @@
 	{@const v = kiFertig}
 	<p role="status" class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-glow/15 px-4 py-3">{tr('Der KI-Plan „{name}“ ist fertig.', { name: v.name })}<button class={BTN} onclick={() => (!geaendert() || confirm(tr('Änderungen verwerfen?'))) && zeigeVorschlag(v)}>{tr('Öffnen')}</button></p>
 {/if}
+{#if data.manuell}
+	<p class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-glow/15 px-4 py-3">{tr('Am Tablet läuft der manuelle Modus. Der aktive Plan ruht solange.')}<button class={BTN} disabled={busy} onclick={() => post('manuellende', null)}>{tr('Beenden')}</button></p>
+{/if}
 {#if warnOffen}
 	<form class="{PANEL} mb-6 grid gap-5 p-5 sm:p-6 lg:grid-cols-2" onsubmit={(e) => (e.preventDefault(), post('warnung', warn))}>
 		<div class="lg:col-span-2">

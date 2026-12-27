@@ -38,14 +38,19 @@
 		void lade();
 	});
 
-	// Maße: zwei gleich hohe Felder, darunter eine gemeinsame Zeitachse
+	// nur Kammern, denen der Plan einen Sollwert gibt; ohne jeden Sollwert beide
+	let orte = $derived.by(() => {
+		const mit = (['a', 'b'] as const).filter((o) => abschnitte(liste, o).length);
+		return mit.length ? mit : (['a', 'b'] as const);
+	});
+	// Maße: gleich hohe Felder, darunter eine gemeinsame Zeitachse
 	const L = 46, R = 20, KOPF = 46, TITEL = 34, ACHSE = 26;
-	let feldH = $derived(Math.max(50, (h - KOPF - ACHSE - 2 * TITEL) / 2));
+	let feldH = $derived(Math.max(50, (h - KOPF - ACHSE - orte.length * TITEL) / orte.length));
 	let breite = $derived(w - L - R);
 	const x = (t: number) => L + ((t - t0) / Math.max(1, t1 - t0)) * breite;
 
 	let felder = $derived(
-		(['a', 'b'] as const).map((ort, i) => {
+		orte.map((ort, i) => {
 			const id = ort === 'a' ? kammerAEntity : kammerBEntity;
 			const probe = glut.testVerlauf(ort);
 			const jetztWert = probe ? (probe.at(-1)?.v ?? null) : num(live.get(id));
@@ -94,13 +99,13 @@
 <div class="relative h-full w-full overflow-hidden {CARD}">
 	{#if liste.length > 1}
 		<div class="absolute top-3 right-5 left-5 flex items-center justify-between gap-4">
-			<span class="wd-label truncate text-[16px]">{#if glut.test}<span class="mr-2 rounded-full px-2 py-0.5 text-[12px] font-semibold" style="background:#ffb878;color:#1d1a33">{tr('Testlauf')}</span>{/if}{schritt ? `${uhr(wahl!)} · ${schritt.text}` : glut.plan.name}</span>
+			<span class="wd-label truncate text-[16px]">{#if glut.test}<span class="mr-2 rounded-full px-2 py-0.5 text-[12px] font-semibold" style="background:#ffb878;color:#1d1a33">{tr('Testlauf')}</span>{/if}{schritt ? `${uhr(wahl!)} · ${schritt.text || glut.name}` : glut.name}</span>
 			<span class="wd-sub flex shrink-0 items-center gap-4 text-[13px]">
 				<span class="flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><path d="M0 3h22" stroke="currentColor" stroke-width="2.5" /></svg>{tr('Ist')}</span>
 				<span class="flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><path d="M0 3h22" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4" /></svg>{tr('Soll')}</span>
 			</span>
 		</div>
-		<svg role="img" aria-label={tr('Soll- und Isttemperatur beider Kammern im Zeitplan')} width={w} height={h} viewBox="0 0 {w} {h}" class="absolute inset-0 h-full w-full" onpointerdown={zeige} onpointermove={(e) => e.pointerType === 'mouse' && zeige(e)} onpointerleave={(e) => e.pointerType === 'mouse' && (wahl = null)}>
+		<svg role="img" aria-label={tr('Soll- und Isttemperatur im Zeitplan')} width={w} height={h} viewBox="0 0 {w} {h}" class="absolute inset-0 h-full w-full" onpointerdown={zeige} onpointermove={(e) => e.pointerType === 'mouse' && zeige(e)} onpointerleave={(e) => e.pointerType === 'mouse' && (wahl = null)}>
 			{#each felder as f (f.ort)}
 				{@const s = sollBei(f.soll, zeitpunkt)}
 				{@const ist = wahl == null ? f.jetztWert : istBei(f.punkte, wahl)}

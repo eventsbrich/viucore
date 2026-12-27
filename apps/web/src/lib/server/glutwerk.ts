@@ -1,7 +1,8 @@
 // Speicher für Grill-Zeitpläne samt Rezept. Einer ist aktiv und erscheint in den Glutwerk-Widgets.
 import { randomUUID } from 'node:crypto';
 import { getSetting, setSetting } from './db';
-import { LEER, mitZeit, pruefe, type Glutwerk, type PlanStat } from '../glutwerk';
+import { LEER, MANUELL_MAX, MANUELL_MIN, mitZeit, pruefe, type Glutwerk, type ManuellSchritt, type PlanStat } from '../glutwerk';
+import { getGlutKi } from './glutwerkki';
 
 const KEY = 'glutwerk';
 interface Speicher {
@@ -69,6 +70,39 @@ export function zaehleGegrillt(jetzt = Date.now()) {
 	setSetting(KEY, s);
 }
 
+// ---------- Manueller Modus: Sollwerte direkt vom Tablet, der Zeitplan ruht solange ----------
+const MANUELL = 'glutwerk_manuell';
+const VERGESSEN = 36 * 3600_000; // so lange ohne Änderung: gilt als vergessen, der Zeitplan übernimmt wieder
+export function getManuell(jetzt = Date.now()): ManuellSchritt[] | null {
+	const s = getSetting<{ schritte?: ManuellSchritt[] }>(MANUELL, {}).schritte ?? [];
+	return s.length && jetzt - s.at(-1)!.t < VERGESSEN ? s : null;
+}
+export const beendeManuell = () => setSetting(MANUELL, {});
+export function setzeManuell(ort: unknown, soll: unknown, jetzt = Date.now()) {
+	if (ort !== 'a' && ort !== 'b') throw new Error('Unbekannte Kammer.');
+	const n = Math.round(Number(soll));
+	if (soll !== 'aus' && !(typeof soll === 'number' && n >= MANUELL_MIN && n <= MANUELL_MAX)) throw new Error(`Bitte ${MANUELL_MIN} bis ${MANUELL_MAX} °C eintragen.`);
+	const wert = soll === 'aus' ? 'aus' : String(n);
+	const s = getManuell(jetzt) ?? [];
+	const letzter = s.findLast((x) => x.ort === ort);
+	// mehrmals kurz hintereinander getippt ist eine Änderung, nicht fünf
+	if (letzter && jetzt - letzter.t < 60_000) letzter.soll = wert;
+	else if (letzter?.soll !== wert) s.push({ t: jetzt, ort, soll: wert });
+	if (!s.some((x) => x.soll !== 'aus')) return beendeManuell();
+	setSetting(MANUELL, { schritte: s.slice(-200) });
+	beendeTest();
+}
+/** Der gerade gültige Plan mit echten Zeiten: manueller Modus oder aktiver Zeitplan */
+export function getLaufend(jetzt = Date.now()): Glutwerk {
+	const p = getGlutwerk();
+	const m = getManuell(jetzt);
+	if (!m) return p;
+	const uhr = (t: number) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+	const ende = Math.ceil((jetzt + 30 * 60_000) / 600_000) * 600_000; // unsichtbarer Endpunkt, damit der letzte Sollwert weiterläuft
+	const { kammerA, kammerB } = p.id ? p : getGlutKi();
+	return { ...p, kammerA, kammerB, manuell: { seit: m[0].t }, schritte: [...m.map((x) => ({ zeit: uhr(x.t), ort: x.ort, wo: '', soll: x.soll, text: '', t: x.t })), { zeit: uhr(ende), ort: '' as const, wo: '', soll: '', text: '', t: ende }] };
+}
+
 // ---------- Testlauf: ganzer Plan im Zeitraffer mit erfundenen Temperaturen ----------
 // Nur im Speicher und nur Anzeige: weder Home Assistant noch der gespeicherte Plan werden verändert, ein Neustart beendet ihn.
 export const TEST_DAUER = 5 * 60_000;
@@ -80,15 +114,16 @@ export function getTest(): { id: string; vergangen: number; dauer: number } | nu
 }
 export function starteTest(id: string) {
 	if (holePlan(id).schritte.length < 2) throw new Error('Für einen Testlauf braucht der Plan mindestens zwei Schritte.');
+	if (getManuell()) throw new Error('Der manuelle Modus läuft. Ein Testlauf würde die echten Werte verdecken.');
 	const echt = mitZeit(getGlutwerk());
 	if (echt.length && Date.now() >= echt[0].t && Date.now() <= echt.at(-1)!.t) throw new Error('Der aktive Plan läuft gerade wirklich. Ein Testlauf würde die echten Werte verdecken.');
 	test = { id, seit: Date.now() };
 }
 export const beendeTest = () => void (test = null);
-/** Was die Widgets zeigen: der aktive Plan – oder während eines Testlaufs der Testplan */
+/** Was die Widgets zeigen: manueller Modus oder aktiver Plan – oder während eines Testlaufs der Testplan */
 export function glutAnzeige() {
 	const t = getTest();
-	if (!t) return getGlutwerk();
+	if (!t) return getLaufend();
 	const p = holePlan(t.id);
 	return { ...p, datum: p.datum || new Date().toLocaleDateString('sv'), test: { vergangen: t.vergangen, dauer: t.dauer } };
 }

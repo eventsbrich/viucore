@@ -71,6 +71,9 @@ export const ICONS: Record<string, string> = {
 	stern: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
 	thermo: 'M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z',
 	blitz: 'M13 2 3 14h9l-1 8 10-12h-9l1-8z',
+	rezept: 'M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1zM6 17h12',
+	grill: 'M3 10h18a9 9 0 0 1-18 0zM8.5 18.2 6 22M15.5 18.2 18 22M8 2c-1.3 1.6 1.3 2.6 0 4.5M12 2c-1.3 1.6 1.3 2.6 0 4.5M16 2c-1.3 1.6 1.3 2.6 0 4.5',
+	timer: 'M12 9v5l3 2M9 2h6M12 5a9 9 0 1 0 0 18a9 9 0 1 0 0-18',
 	// für Menüs
 	haus: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
 	flamme: 'M12 22c4 0 7-2.7 7-7 0-3.5-2.5-6-4-8-.5 2-1.5 3-3 3 .5-3-1-6-3-8 0 4-4 7-4 13 0 4.3 3 7 7 7zM12 22c-1.7 0-3-1.2-3-3 0-2 1.5-3 3-5 1.5 2 3 3 3 5 0 1.8-1.3 3-3 3z',
@@ -83,6 +86,9 @@ export const ICONS: Record<string, string> = {
 	wetter: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'
 };
 export const ICON_OPTIONS = [
+	{ value: 'rezept', label: 'Rezept' },
+	{ value: 'grill', label: 'Grill' },
+	{ value: 'timer', label: 'Timer' },
 	{ value: 'licht', label: 'Licht' },
 	{ value: 'garage', label: 'Garage' },
 	{ value: 'garage_zu', label: 'Garage zu' },

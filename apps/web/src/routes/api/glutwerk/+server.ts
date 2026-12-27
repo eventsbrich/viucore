@@ -1,11 +1,24 @@
-// Glutwerk für die Widgets (nur lesen). Tablets nur, wenn auf ihren Seiten ein Glutwerk-Widget liegt.
+// Glutwerk für die Widgets. Tablets nur, wenn auf ihren Seiten ein Glutwerk-Widget liegt;
+// Sollwerte setzen (manueller Modus) nur mit dem Widget „Glutwerk: Manuell“.
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { deviceWidgets } from '#lib/server/devices.ts';
-import { glutAnzeige } from '#lib/server/glutwerk.ts';
+import { beendeManuell, glutAnzeige, setzeManuell } from '#lib/server/glutwerk.ts';
 
 export const GET: RequestHandler = async ({ locals }) => {
 	const d = locals.device;
-	if (!locals.user && !(d && ['glutverlauf', 'glutkammer', 'glutablauf', 'glutrezept'].some((t) => deviceWidgets(d, t).length))) error(403, 'Für dieses Tablet nicht freigegeben');
+	if (!locals.user && !(d && ['glutverlauf', 'glutkammer', 'glutablauf', 'glutrezept', 'glutmanuell'].some((t) => deviceWidgets(d, t).length))) error(403, 'Für dieses Tablet nicht freigegeben');
+	return json(glutAnzeige());
+};
+export const POST: RequestHandler = async ({ locals, request }) => {
+	const d = locals.device;
+	if (!locals.user && !(d && !d.config.readOnly && deviceWidgets(d, 'glutmanuell').length)) error(403, 'Für dieses Tablet nicht freigegeben');
+	const b = (await request.json().catch(() => null)) as { ort?: unknown; soll?: unknown; ende?: boolean } | null;
+	try {
+		if (b?.ende === true) beendeManuell();
+		else setzeManuell(b?.ort, b?.soll);
+	} catch (e) {
+		error(400, (e as Error).message);
+	}
 	return json(glutAnzeige());
 };

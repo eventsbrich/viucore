@@ -5,6 +5,9 @@
 	import { glut } from '#lib/glutwerk.svelte.ts';
 	import { CARD } from './util';
 
+	let { w = 420 }: { w?: number } = $props();
+	// breit genug (z. B. im Fenster): Zutaten und Zubereitung nebeneinander
+	let breit = $derived(w >= 680);
 	onMount(glut.start);
 	const zeilen = (s: string) => s.split('\n').map((z) => z.trim()).filter(Boolean);
 	let zutaten = $derived(zeilen(glut.plan.zutaten));
@@ -17,7 +20,12 @@
 		<span class="wd-label truncate text-[16px]">{glut.plan.name}</span>
 		<span class="wd-sub shrink-0 text-[14px]">{glut.plan.portionen}</span>
 	</div>
-	{#if zutaten.length || schritte.length}
+	{#if breit && zutaten.length && schritte.length}
+		<div class="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 text-[16px] leading-snug" style="color:var(--wd-fg)">
+			<section class="flex min-h-0 flex-col gap-2"><h3 class="wd-sub text-[14px] font-semibold">{tr('Zutaten')}</h3><ul class="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto pr-1">{#each zutaten as z, i (i)}<li>{z}</li>{/each}</ul></section>
+			<section class="flex min-h-0 flex-col gap-2"><h3 class="wd-sub text-[14px] font-semibold">{tr('Zubereitung')}</h3><ol class="grid min-h-0 flex-1 list-decimal content-start gap-3 overflow-y-auto pr-1 pl-6">{#each schritte as z, i (i)}<li>{z}</li>{/each}</ol></section>
+		</div>
+	{:else if zutaten.length || schritte.length}
 		<div class="flex gap-2" role="group" aria-label={tr('Rezept')}>
 			{#each [['zutaten', tr('Zutaten')], ['zubereitung', tr('Zubereitung')]] as [k, l] (k)}
 				<button class="min-h-11 flex-1 rounded-xl text-[14px] {wahl === k ? 'wd-well font-semibold' : 'wd-sub'}" style={wahl === k ? 'color:var(--wd-fg)' : ''} aria-pressed={wahl === k} onclick={() => (wahl = k as 'zutaten')}>{l}</button>

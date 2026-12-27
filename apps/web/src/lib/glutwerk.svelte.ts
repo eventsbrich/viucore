@@ -1,4 +1,5 @@
 // Glutwerk im Browser: ein gemeinsamer Abruf und eine gemeinsame Uhr für alle Glutwerk-Widgets der Seite
+import { t as tr } from './i18n.svelte.ts';
 import { LEER, mitZeit, simuliere, type Glutwerk } from './glutwerk.ts';
 
 class Stand {
@@ -30,8 +31,29 @@ class Stand {
 			this.test = null;
 			void this.laden();
 		}
+		// gerade gesetzter Sollwert gilt sofort, auch wenn die Uhr des Tablets etwas nachgeht
+		const gesetzt = this.plan.manuell ? (this.plan.schritte.at(-2)?.t ?? 0) : 0;
+		if (this.jetzt < gesetzt) {
+			this.jetzt = Math.max(Date.now(), gesetzt);
+			return;
+		}
 		// ohne Testlauf genügt es, wenn die Uhr alle zehn Sekunden weiterspringt
-		if (Math.abs(Date.now() - this.jetzt) >= 10_000) this.jetzt = Date.now();
+		if (Math.abs(Date.now() - this.jetzt) >= 10_000 && Date.now() >= gesetzt) this.jetzt = Date.now();
+	};
+	/** Name in den Widgets: im manuellen Modus ruht der Zeitplan */
+	get name() {
+		return this.plan.manuell ? tr('Manueller Modus') : this.plan.name;
+	}
+	/** Sollwert setzen oder manuellen Modus beenden; liefert eine Fehlermeldung oder '' */
+	sende = async (b: { ort: 'a' | 'b'; soll: number | 'aus' } | { ende: true }): Promise<string> => {
+		try {
+			const r = await fetch('/api/glutwerk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+			if (!r.ok) return String(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? 'Das hat nicht geklappt.');
+			await this.laden();
+			return '';
+		} catch {
+			return 'Keine Verbindung zu ViuCore.';
+		}
 	};
 	private laden = async () => {
 		try {

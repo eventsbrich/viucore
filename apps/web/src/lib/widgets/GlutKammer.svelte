@@ -8,7 +8,7 @@
 	import { dauer } from './glut';
 	import { num, fmtNum, CARD, ACCENTS } from './util';
 
-	let { kammer = 'a', entity = '', toleranz = 10, color = 'orange' }: { kammer?: string; entity?: string; toleranz?: number | string; color?: string } = $props();
+	let { kammer = 'a', entity = '', toleranz = 10, color = 'orange', editing = false }: { kammer?: string; entity?: string; toleranz?: number | string; color?: string; editing?: boolean } = $props();
 	const live = useLive();
 	onMount(glut.start);
 
@@ -19,6 +19,8 @@
 	let ist = $derived(probe ? (probe.at(-1)?.v ?? null) : num(live.get(entity)));
 	let liste = $derived(mitZeit(glut.plan));
 	let alle = $derived(abschnitte(liste, ort));
+	// Gibt der Plan dieser Kammer keinen Sollwert, wird sie nicht gebraucht – im Editor bleibt sie blass sichtbar
+	let gebraucht = $derived(!liste.length || alle.length > 0);
 	let soll = $derived(sollBei(alle, glut.jetzt));
 	let spaeter = $derived(alle.find((a) => a.von > glut.jetzt));
 	let naechster = $derived(liste.find((s) => s.ort === ort && s.t > glut.jetzt));
@@ -42,7 +44,8 @@
 	});
 </script>
 
-<div class="flex h-full w-full flex-col items-center justify-between overflow-hidden px-4 py-3 {CARD}">
+{#if editing || ((glut.geladen || glut.fehler) && gebraucht)}
+<div class="flex h-full w-full flex-col items-center justify-between overflow-hidden px-4 py-3 {gebraucht ? '' : 'opacity-40'} {CARD}">
 	<div class="flex w-full items-center justify-between gap-2">
 		<span class="wd-label truncate text-[15px]">{#if glut.test}<span class="mr-2 rounded-full px-2 py-0.5 text-[12px] font-semibold" style="background:#ffb878;color:#1d1a33">{tr('Testlauf')}</span>{/if}{name}</span>
 		<span class="wd-sub shrink-0 text-[14px]">{tr('Soll')} <b class="text-[16px]" style="color:var(--wd-fg)">{soll ? sollText(soll) : '–'}</b></span>
@@ -57,5 +60,6 @@
 	<div class="flex items-center gap-1.5 text-[16px] font-semibold" style="color:{status.farbe}">
 		<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d={status.d} /></svg>{status.text}
 	</div>
-	<div class="wd-sub w-full truncate text-center text-[13px]">{naechster ? `${tr('in {dauer}', { dauer: dauer(naechster.t - glut.jetzt) })} · ${naechster.text}` : liste.length ? tr('Keine weiteren Schritte') : tr('Kein Plan')}</div>
+	<div class="wd-sub w-full truncate text-center text-[13px]">{!gebraucht ? tr('Ohne Sollwert auf dem Tablet ausgeblendet') : glut.plan.manuell ? tr('Manuell seit {zeit}', { zeit: new Date(glut.plan.manuell.seit).toLocaleTimeString(gebiet(), { hour: '2-digit', minute: '2-digit' }) }) : naechster ? `${tr('in {dauer}', { dauer: dauer(naechster.t - glut.jetzt) })} · ${naechster.text}` : liste.length ? tr('Keine weiteren Schritte') : tr('Kein Plan')}</div>
 </div>
+{/if}

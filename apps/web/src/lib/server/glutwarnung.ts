@@ -2,7 +2,7 @@
 import { getSetting, setSetting } from './db';
 import { ha } from './ha';
 import { log } from './log';
-import { getGlutwerk } from './glutwerk';
+import { getLaufend } from './glutwerk';
 import { WARN_LEER, pruefeTemperaturen, type GlutWarnung, type WarnMerker, type WarnMeldung } from '../glutwerk';
 
 const KEY = 'glutwerk_warnung';
@@ -52,7 +52,7 @@ export async function testMeldung(handys: unknown) {
 	if ((await sende(h, { key: 'test', titel: 'Glutwerk: Testnachricht', text: 'So kommen Temperaturwarnungen an.' })) < h.length) throw new Error('Home Assistant konnte die Testnachricht nicht an alle Handys senden.');
 }
 
-/** Hintergrund-Job, alle 30 s. Der Testlauf zählt nicht: Es gilt immer der aktive Plan mit echten Messwerten. */
+/** Hintergrund-Job, alle 30 s. Der Testlauf zählt nicht: Es gilt immer der aktive Plan oder der manuelle Modus mit echten Messwerten. */
 export async function tickGlutwarnung() {
 	const w = getWarnung();
 	if (!w.an || ha.status !== 'verbunden') return;
@@ -61,7 +61,7 @@ export async function tickGlutwarnung() {
 		return s !== undefined && s !== '' && Number.isFinite(Number(s)) ? Number(s) : null;
 	};
 	const vorher = structuredClone(merker);
-	for (const m of pruefeTemperaturen(getGlutwerk(), w, wert, Date.now(), merker)) {
+	for (const m of pruefeTemperaturen(getLaufend(), w, wert, Date.now(), merker)) {
 		// an kein Handy zugestellt: beim nächsten Mal noch einmal versuchen
 		if (!(await sende(w.handys, m))) {
 			if (vorher[m.key]) merker[m.key] = vorher[m.key];

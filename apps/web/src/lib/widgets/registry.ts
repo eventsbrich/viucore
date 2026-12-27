@@ -65,6 +65,7 @@ import GlutVerlauf from './GlutVerlauf.svelte';
 import GlutKammer from './GlutKammer.svelte';
 import GlutAblauf from './GlutAblauf.svelte';
 import GlutRezept from './GlutRezept.svelte';
+import GlutManuell from './GlutManuell.svelte';
 import Einkaufszettel from './Einkaufszettel.svelte';
 import Seitenfenster from './Seitenfenster.svelte';
 import { ACCENT_OPTIONS, ICON_OPTIONS, ICONS } from './util';
@@ -558,6 +559,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		type: 'glutablauf', group: 'Info', name: 'Glutwerk: Ablauf', description: 'Alle Schritte des Grill-Zeitplans, der laufende hervorgehoben',
 		icon: 'M10 6h11M10 12h11M10 18h11M4 6h.01M4 12h.01M4 18h.01', size: { w: 420, h: 440 }, defaults: { farbeA: 'orange', farbeB: 'tuerkis' },
 		fields: [
+			{ key: 'timerEntity', label: 'Timer statt Zeitplan im manuellen Modus', kind: 'entity', domains: ['timer'], optional: true },
 			{ key: 'farbeA', label: 'Farbe Kammer 1', kind: 'select', options: GLUT_FARBEN },
 			{ key: 'farbeB', label: 'Farbe Kammer 2', kind: 'select', options: GLUT_FARBEN }
 		],
@@ -568,6 +570,19 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		icon: 'M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6M9 16h4', size: { w: 420, h: 440 }, defaults: {},
 		fields: [],
 		component: GlutRezept
+	},
+	glutmanuell: {
+		type: 'glutmanuell', group: 'Steuerung', name: 'Glutwerk: Manuell', description: 'Solltemperaturen beider Kammern und Grill-Timer direkt am Tablet einstellen, ohne Zeitplan',
+		icon: ICONS.flamme, size: { w: 604, h: 420 }, defaults: { farbeA: 'orange', farbeB: 'tuerkis', kammern: '2' },
+		fields: [
+			{ key: 'kammern', label: 'Kammern', kind: 'select', options: opt(['2', 'Kammer 1 und 2'], ['1', 'Nur Kammer 1']) },
+			{ key: 'kammerAEntity', label: 'Temperatur Kammer 1', kind: 'entity', domains: SENSORS, optional: true },
+			{ key: 'kammerBEntity', label: 'Temperatur Kammer 2', kind: 'entity', domains: SENSORS, optional: true },
+			{ key: 'timerEntity', label: 'Timer', kind: 'entity', domains: ['timer'], optional: true },
+			{ key: 'farbeA', label: 'Farbe Kammer 1', kind: 'select', options: GLUT_FARBEN },
+			{ key: 'farbeB', label: 'Farbe Kammer 2', kind: 'select', options: GLUT_FARBEN }
+		],
+		component: GlutManuell
 	},
 	einkaufszettel: {
 		type: 'einkaufszettel', group: 'Info', name: 'Einkaufszettel', description: 'Abhaken und ergänzen – in der Android-App auch ohne Verbindung, gleicht später ab',

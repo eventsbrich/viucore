@@ -4,9 +4,9 @@ import { geraeteMitWidget } from '#lib/server/devices.ts';
 import { getEinkauf, einkaufAnhaengen } from '#lib/server/einkauf.ts';
 import { getGlutKi, glutKiAufgaben, kiVorschlag } from '#lib/server/glutwerkki.ts';
 import { getWarnung, handyListe, saveWarnung, testMeldung } from '#lib/server/glutwarnung.ts';
-import { aktiviere, beendeTest, deletePlan, getSpeicher, getTest, holePlan, kopiere, savePlan, setzeFavorit, starteTest } from '#lib/server/glutwerk.ts';
+import { aktiviere, beendeManuell, beendeTest, getManuell, deletePlan, getSpeicher, getTest, holePlan, kopiere, savePlan, setzeFavorit, starteTest } from '#lib/server/glutwerk.ts';
 
-export const load: PageServerLoad = async () => ({ ...getSpeicher(), test: getTest(), warnung: getWarnung(), handys: await handyListe(), sichtbar: geraeteMitWidget((t) => t.startsWith('glut')), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
+export const load: PageServerLoad = async () => ({ ...getSpeicher(), manuell: !!getManuell(), test: getTest(), warnung: getWarnung(), handys: await handyListe(), sichtbar: geraeteMitWidget((t) => t.startsWith('glut')), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
 
 const tu = (fn: (d: unknown) => { ok: string; id?: string }) => async ({ request }: { request: Request }) => {
 	try {
@@ -50,6 +50,7 @@ export const actions: Actions = {
 			return fail(400, { error: (e as Error).message });
 		}
 	},
+	manuellende: tu(() => (beendeManuell(), { ok: 'Manueller Modus beendet. Es gilt wieder der Zeitplan.' })),
 	del: tu((id) => (deletePlan(String(id)), { ok: 'Plan gelöscht.' })),
 	aktiv: tu((id) => (aktiviere(String(id)), { ok: id ? 'Der Plan ist jetzt aktiv.' : 'Der Plan ist nicht mehr aktiv.' }))
 };
