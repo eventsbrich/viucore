@@ -176,6 +176,12 @@ export function listDevices(): Device[] {
 	return (db.prepare("SELECT * FROM devices ORDER BY status = 'pending' DESC, name, created").all() as Row[]).map(toDevice);
 }
 
+/** Namen der gekoppelten Geräte, auf deren Seiten ein passendes Widget liegt */
+export const geraeteMitWidget = (passt: (type: string) => boolean): string[] =>
+	listDevices()
+		.filter((d) => d.status === 'active' && devicePages(d).some((s) => (JSON.parse(getPage(s)?.layout ?? '{"widgets":[]}') as PageLayout).widgets.some((w) => passt(w.type))))
+		.map((d) => d.name);
+
 export function activateDevice(id: string, name: string, page: string) {
 	const d = getDevice(id);
 	if (!d) return;

@@ -114,14 +114,14 @@
 	{#each sortiert as p (p.id)}
 		<article class="{PANEL} flex flex-wrap items-center gap-4 p-4 sm:p-5">
 			<div class="min-w-0 flex-[1_1_18rem]">
-				<h2 class="font-semibold">{p.name}{#if p.id === data.aktiv}<span class="ml-2 rounded-full bg-mint/15 px-2.5 py-1 text-xs font-medium text-mint">{tr('Auf den Tablets')}</span>{/if}</h2>
+				<h2 class="font-semibold">{p.name}{#if p.id === data.aktiv}<span class="ml-2 rounded-full bg-mint/15 px-2.5 py-1 text-xs font-medium text-mint">{tr('Aktiv')}</span>{/if}</h2>
 				<p class={HINT}>{p.datum ? tag(p.datum) : tr('Ohne Datum')} · {tr('{n} Schritte', { n: p.schritte.length })}{p.portionen ? ` · ${p.portionen}` : ''}</p>
 			</div>
 			<div class="flex flex-wrap gap-2">
 				{#if p.id === data.aktiv}
-					<button class={BTN} disabled={busy} onclick={() => post('aktiv', '')}>{tr('Von den Tablets nehmen')}</button>
+					<button class={BTN} disabled={busy} onclick={() => post('aktiv', '')}>{tr('Deaktivieren')}</button>
 				{:else}
-					<button class={BTN} disabled={busy} onclick={() => post('aktiv', p.id)}>{tr('Auf die Tablets')}</button>
+					<button class={BTN} disabled={busy} onclick={() => post('aktiv', p.id)}>{tr('Aktivieren')}</button>
 				{/if}
 				<button class={BTN} onclick={() => open(p)}>{tr('Bearbeiten')}</button>
 				{#if p.zutaten}<button class={BTN} disabled={busy} onclick={() => post('einkauf', p.id)}>{tr('Auf den Einkaufszettel')}</button>{/if}
@@ -132,6 +132,10 @@
 	{:else}
 		<p class="{PANEL} p-6 text-white/80">{tr('Noch kein Plan gespeichert. Starte mit der Vorlage oder einem neuen Plan.')}</p>
 	{/each}
+	{#if data.aktiv}
+		{#if data.sichtbar.length}<p class={HINT}>{tr('Der aktive Plan ist zu sehen auf: {geraete}', { geraete: data.sichtbar.join(', ') })}</p>
+		{:else}<p class="rounded-2xl bg-amber-300/15 px-4 py-3 text-sm">{tr('Der aktive Plan ist noch auf keinem Gerät zu sehen. Lege unter „Seiten“ ein Glutwerk-Widget auf eine Seite, die ein Gerät anzeigt.')}</p>{/if}
+	{/if}
 	{#if data.offen}<p class={HINT}>{tr('Einkaufszettel: {n} offen. Auf dem Handy über das Widget „Einkaufszettel“, in der Android-App auch ohne Verbindung.', { n: data.offen })}</p>{/if}
 </section>
 
@@ -187,7 +191,7 @@
 		</section>
 		<div class="flex flex-wrap gap-2">
 			<button class={BTN_PRIMARY} disabled={busy} onclick={() => mitPlan('save', plan)}>{tr('Speichern')}</button>
-			<button class={BTN} disabled={busy} onclick={() => mitPlan('start', plan)}>{tr('Speichern und auf die Tablets')}</button>
+			<button class={BTN} disabled={busy} onclick={() => mitPlan('start', plan)}>{tr('Speichern und aktivieren')}</button>
 			<button class={BTN} onclick={() => (plan = null)}>{tr('Schließen')}</button>
 		</div>
 	</div>

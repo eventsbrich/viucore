@@ -1,10 +1,11 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { geraeteMitWidget } from '#lib/server/devices.ts';
 import { getEinkauf, einkaufAnhaengen } from '#lib/server/einkauf.ts';
 import { getGlutKi, glutKiAufgaben, kiVorschlag } from '#lib/server/glutwerkki.ts';
 import { aktiviere, ausVorlage, deletePlan, getSpeicher, holePlan, kopiere, savePlan } from '#lib/server/glutwerk.ts';
 
-export const load: PageServerLoad = async () => ({ ...getSpeicher(), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
+export const load: PageServerLoad = async () => ({ ...getSpeicher(), sichtbar: geraeteMitWidget((t) => t.startsWith('glut')), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
 
 const tu = (fn: (d: unknown) => { ok: string; id?: string }) => async ({ request }: { request: Request }) => {
 	try {
@@ -21,7 +22,7 @@ export const actions: Actions = {
 	start: tu((d) => {
 		const p = savePlan(d as object);
 		aktiviere(p.id);
-		return { id: p.id, ok: 'Plan gespeichert. Er läuft jetzt auf den Tablets.' };
+		return { id: p.id, ok: 'Plan gespeichert und aktiv.' };
 	}),
 	einkauf: tu((id) => {
 		const n = einkaufAnhaengen(holePlan(String(id)).zutaten.split('\n'));
@@ -35,5 +36,5 @@ export const actions: Actions = {
 		}
 	},
 	del: tu((id) => (deletePlan(String(id)), { ok: 'Plan gelöscht.' })),
-	aktiv: tu((id) => (aktiviere(String(id)), { ok: id ? 'Der Plan läuft jetzt auf den Tablets.' : 'Der Plan ist von den Tablets genommen.' }))
+	aktiv: tu((id) => (aktiviere(String(id)), { ok: id ? 'Der Plan ist jetzt aktiv.' : 'Der Plan ist nicht mehr aktiv.' }))
 };
