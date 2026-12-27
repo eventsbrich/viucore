@@ -1,0 +1,50 @@
+// Glutwerk: Name und Anzahl der Grillkammern – eine Stelle für alle Pläne, Widgets, Warnungen und die KI
+import { getSetting, setSetting } from './db';
+import { ha } from './ha';
+import { FUEHLER_MAX, LEER, type Glutwerk, type GlutKammern, type Kernfuehler } from '../glutwerk';
+
+const KEY = 'glutwerk_kammern';
+export function getKammern(): GlutKammern {
+	const da = getSetting<GlutKammern | null>(KEY, null);
+	if (da) return { ...da, fuehler: da.fuehler ?? [] };
+	// Umstieg: Früher hatte jeder Plan eigene Namen. Einmalig die des aktiven Plans übernehmen, sonst die aus dem KI-Plan.
+	const s = getSetting<{ aktiv?: string; plaene?: Glutwerk[] }>('glutwerk', {});
+	const alt = s.plaene?.find((p) => p.id === s.aktiv) ?? getSetting<Partial<Glutwerk>>('glutwerk_ki', {});
+	// Kernfühler standen früher nur bei den Handywarnungen
+	const kern = getSetting<{ kern?: { entity: string; name: string; ziel: number }[] }>('glutwerk_warnung', {}).kern ?? [];
+	const fuehler = kern.slice(0, FUEHLER_MAX).map((k): Kernfuehler => ({ ort: 'a', name: k.name, typ: 'kabel', entity: k.entity, ziel: k.ziel }));
+	const neu: GlutKammern = { anzahl: 2, kammerA: alt.kammerA || LEER.kammerA, kammerB: alt.kammerB || LEER.kammerB, fuehler };
+	setSetting(KEY, neu);
+	return neu;
+}
+export function saveKammern(roh: Partial<GlutKammern>) {
+	const alt = getKammern();
+	const txt = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
+	const anzahl = roh.anzahl === 1 ? 1 : 2;
+	const kammerA = txt(roh.kammerA);
+	const kammerB = anzahl === 1 ? alt.kammerB : txt(roh.kammerB); // bleibt gemerkt, falls die zweite Kammer zurückkommt
+	if (!kammerA || !kammerB) throw new Error('Bitte jeder Kammer einen Namen geben.');
+	if (anzahl === 2 && kammerA.toLowerCase() === kammerB.toLowerCase()) throw new Error('Die Kammern brauchen verschiedene Namen.');
+	const liste = Array.isArray(roh.fuehler) ? roh.fuehler : [];
+	const fuehler = (['a', 'b'] as const).flatMap((ort) =>
+		liste.filter((f) => f?.ort === ort).slice(0, FUEHLER_MAX).map((f, i): Kernfuehler => {
+			const ziel = Math.round(Number(f.ziel) || 0);
+			if (ziel && (ziel < 40 || ziel > 110)) throw new Error('Die Zieltemperatur eines Kernfühlers muss zwischen 40 und 110 °C liegen.');
+			const entity = String(f.entity ?? '');
+			return { ort, name: txt(f.name) || `Fühler ${i + 1}`, typ: f.typ === 'funk' ? 'funk' : 'kabel', entity: /^(sensor|input_number|number)\.[a-z0-9_]+$/.test(entity) ? entity : '', ziel };
+		})
+	);
+	const belegt = fuehler.map((f) => f.entity).filter(Boolean);
+	if (new Set(belegt).size < belegt.length) throw new Error('Jeder Kernfühler braucht einen eigenen Sensor.');
+	setSetting(KEY, { anzahl, kammerA, kammerB, fuehler } satisfies GlutKammern);
+}
+/** Kernfühler der vorhandenen Kammern */
+export function getFuehler(): Kernfuehler[] {
+	const k = getKammern();
+	return k.fuehler.filter((f) => f.ort === 'a' || k.anzahl === 2);
+}
+/** Messwert einer Entität, null = nicht erreichbar */
+export function messwert(entity: string): number | null {
+	const s = entity ? ha.states.get(entity)?.state : undefined;
+	return s !== undefined && s !== '' && Number.isFinite(Number(s)) ? Number(s) : null;
+}

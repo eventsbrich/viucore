@@ -21,6 +21,9 @@ export interface Glutwerk {
 	portionen: string;
 	zutaten: string; // eine je Zeile
 	zubereitung: string; // ein Absatz je Zeile
+	anzahl?: 1 | 2; // nur in der Anzeige: Zahl der Kammern
+	fuehler?: (Kernfuehler & { ist: number | null })[]; // nur in der Anzeige: Kerntemperaturen mit Messwert
+	spanne?: number; // nur in der Anzeige: Breite des Sollbereichs (± °C) um feste Sollwerte
 	manuell?: { seit: number }; // nur in der Anzeige: Sollwerte kommen vom Tablet statt aus dem Zeitplan
 }
 /** Am Tablet gesetzter Sollwert: Grad als Text oder 'aus' */
@@ -31,6 +34,22 @@ export interface ManuellSchritt {
 }
 export const MANUELL_MIN = 40;
 export const MANUELL_MAX = 400;
+/** Zentral in der Verwaltung eingestellt, gilt für alle Pläne */
+export interface GlutKammern {
+	anzahl: 1 | 2;
+	kammerA: string;
+	kammerB: string;
+	fuehler: Kernfuehler[];
+}
+/** Kerntemperaturfühler im Grillgut, fest einer Kammer zugeordnet */
+export interface Kernfuehler {
+	ort: 'a' | 'b';
+	name: string;
+	typ: 'kabel' | 'funk';
+	entity: string; // '' = noch nicht verbunden
+	ziel: number; // Kerntemperatur in °C, 0 = ohne Ziel
+}
+export const FUEHLER_MAX = 4; // je Kammer
 export const LEER: Glutwerk = { id: '', name: 'Glutwerk', datum: '', kammerA: 'Kammer 1', kammerB: 'Kammer 2', schritte: [], portionen: '', zutaten: '', zubereitung: '' };
 
 /** Merkmale je Plan für die Liste in der Verwaltung */
@@ -53,6 +72,13 @@ export function parseSoll(s: string): SollWert | null | undefined {
 	const a = Number(m[1]);
 	const b = Number(m[2] ?? m[1]);
 	return { lo: Math.min(a, b), hi: Math.max(a, b) };
+}
+export const SPANNE = 10;
+export const SPANNE_MAX = 30;
+/** Fester Sollwert wird zum Bereich: '150' → '140-160'. Eingetragene Bereiche, 'aus' und leer bleiben. */
+export function mitSpanne(s: string, spanne: number): string {
+	const w = parseSoll(s);
+	return w && w.lo === w.hi && spanne > 0 ? `${Math.max(10, w.lo - spanne)}-${Math.min(999, w.hi + spanne)}` : s;
 }
 export const sollText = (s: SollWert) => (s.lo === s.hi ? `${s.lo}` : `${s.lo}–${s.hi}`) + ' °C';
 

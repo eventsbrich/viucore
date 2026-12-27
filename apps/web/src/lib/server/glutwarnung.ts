@@ -3,10 +3,13 @@ import { getSetting, setSetting } from './db';
 import { ha } from './ha';
 import { log } from './log';
 import { getLaufend } from './glutwerk';
+import { getFuehler, messwert } from './glutkammern';
 import { WARN_LEER, pruefeTemperaturen, type GlutWarnung, type WarnMerker, type WarnMeldung } from '../glutwerk';
 
 const KEY = 'glutwerk_warnung';
-export const getWarnung = (): GlutWarnung => ({ ...WARN_LEER, ...getSetting<Partial<GlutWarnung>>(KEY, {}) });
+/** Kernfühler kommen aus „Grill einrichten“: überwacht wird jeder mit Sensor und Ziel */
+const kernListe = () => getFuehler().filter((f) => f.entity && f.ziel).map(({ entity, name, ziel }) => ({ entity, name, ziel }));
+export const getWarnung = (): GlutWarnung => ({ ...WARN_LEER, ...getSetting<Partial<GlutWarnung>>(KEY, {}), kern: kernListe() });
 let merker: WarnMerker = {};
 
 /** Handys mit der Home-Assistant-App */
@@ -30,7 +33,7 @@ export function saveWarnung(roh: Partial<GlutWarnung>) {
 		kammerB: entity(roh.kammerB),
 		grad: zahl(roh.grad, 3, 80, WARN_LEER.grad),
 		minuten: zahl(roh.minuten, 1, 60, WARN_LEER.minuten),
-		kern: (Array.isArray(roh.kern) ? roh.kern : []).slice(0, 4).filter((k) => entity(k?.entity)).map((k, i) => ({ entity: entity(k.entity), name: String(k.name ?? '').trim().slice(0, 40) || `Fühler ${i + 1}`, ziel: zahl(k.ziel, 40, 110, 74) }))
+		kern: kernListe()
 	};
 	if (w.an && !w.handys.length) throw new Error('Bitte mindestens ein Handy auswählen.');
 	if (w.an && !w.kammerA && !w.kammerB && !w.kern.length) throw new Error('Bitte mindestens einen Temperaturfühler auswählen.');
@@ -56,12 +59,8 @@ export async function testMeldung(handys: unknown) {
 export async function tickGlutwarnung() {
 	const w = getWarnung();
 	if (!w.an || ha.status !== 'verbunden') return;
-	const wert = (id: string) => {
-		const s = ha.states.get(id)?.state;
-		return s !== undefined && s !== '' && Number.isFinite(Number(s)) ? Number(s) : null;
-	};
 	const vorher = structuredClone(merker);
-	for (const m of pruefeTemperaturen(getLaufend(), w, wert, Date.now(), merker)) {
+	for (const m of pruefeTemperaturen(getLaufend(), w, messwert, Date.now(), merker)) {
 		// an kein Handy zugestellt: beim nächsten Mal noch einmal versuchen
 		if (!(await sende(w.handys, m))) {
 			if (vorher[m.key]) merker[m.key] = vorher[m.key];

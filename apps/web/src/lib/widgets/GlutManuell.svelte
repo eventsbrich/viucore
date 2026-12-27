@@ -4,11 +4,11 @@
 	import { onMount } from 'svelte';
 	import { useLive } from '#lib/live.svelte.ts';
 	import { glut } from '#lib/glutwerk.svelte.ts';
-	import { MANUELL_MAX, MANUELL_MIN } from '#lib/glutwerk.ts';
+	import { MANUELL_MAX, MANUELL_MIN, SPANNE, SPANNE_MAX, mitSpanne, parseSoll, sollText } from '#lib/glutwerk.ts';
 	import GlutTimer from './GlutTimer.svelte';
 	import { num, fmtNum, CARD, ACCENTS } from './util';
 
-	let { kammern = '2', kammerAEntity = '', kammerBEntity = '', timerEntity = '', farbeA = 'orange', farbeB = 'tuerkis', w = 604, editing = false }: { kammern?: string; kammerAEntity?: string; kammerBEntity?: string; timerEntity?: string; farbeA?: string; farbeB?: string; w?: number; editing?: boolean } = $props();
+	let { kammerAEntity = '', kammerBEntity = '', timerEntity = '', farbeA = 'orange', farbeB = 'tuerkis', w = 604, editing = false }: { kammerAEntity?: string; kammerBEntity?: string; timerEntity?: string; farbeA?: string; farbeB?: string; w?: number; editing?: boolean } = $props();
 	const live = useLive();
 	type Kammer = 'a' | 'b';
 
@@ -24,18 +24,45 @@
 			clearTimeout(sicherUhr);
 			// Fenster direkt nach dem Tippen geschlossen: Wert trotzdem noch setzen
 			for (const ort of ['a', 'b'] as const) if (warten[ort]) void senden(ort);
+			if (spanneUhr) void spanneSenden();
 		};
 	});
 
+	/** Der Server liefert den Bereich, eingestellt wird die Mitte */
+	function mitte(s: string) {
+		const b = parseSoll(s);
+		return b ? String(Math.round((b.lo + b.hi) / 2)) : s;
+	}
+	let spanneEntwurf = $state<number | null>(null);
+	let spanne = $derived(spanneEntwurf ?? glut.plan.spanne ?? SPANNE);
+	let spanneUhr: ReturnType<typeof setTimeout> | undefined;
+	async function spanneSenden() {
+		clearTimeout(spanneUhr);
+		spanneUhr = undefined;
+		const n = spanneEntwurf;
+		if (n == null) return;
+		fehler = await glut.sende({ spanne: n });
+		if (spanneEntwurf === n) spanneEntwurf = null;
+	}
+	function spanneStufe(d: number) {
+		if (editing) return;
+		spanneEntwurf = Math.max(0, Math.min(SPANNE_MAX, spanne + d));
+		clearTimeout(spanneUhr);
+		spanneUhr = setTimeout(spanneSenden, 900);
+	}
+	const bereich = (v: string | number) => {
+		const b = parseSoll(mitSpanne(String(v), spanne));
+		return b ? sollText(b) : '';
+	};
 	let an = $derived(!!glut.plan.manuell);
 	let felder = $derived(
-		(kammern === '1' ? (['a'] as const) : (['a', 'b'] as const)).map((ort) => ({
+		(glut.plan.anzahl === 1 ? (['a'] as const) : (['a', 'b'] as const)).map((ort) => ({
 			ort,
 			name: ort === 'a' ? glut.plan.kammerA : glut.plan.kammerB,
 			farbe: ACCENTS[ort === 'a' ? farbeA : farbeB] ?? ACCENTS.orange,
 			ist: num(live.get(ort === 'a' ? kammerAEntity : kammerBEntity)),
 			mitIst: !!(ort === 'a' ? kammerAEntity : kammerBEntity),
-			soll: an ? (glut.plan.schritte.findLast((s) => s.ort === ort)?.soll ?? '') : ''
+			soll: an ? mitte(glut.plan.schritte.findLast((s) => s.ort === ort)?.soll ?? '') : ''
 		}))
 	);
 	const klemme = (n: number) => Math.max(MANUELL_MIN, Math.min(MANUELL_MAX, Math.round(n)));
@@ -105,7 +132,7 @@
 		<div class="flex shrink-0 items-center justify-between gap-x-3 gap-y-2 {schmal ? 'flex-wrap' : ''}">
 			<div class="min-w-0 flex-1 {schmal ? 'basis-full' : ''}">
 				<span class="flex items-center gap-2"><i class="h-3 w-3 shrink-0 rounded-full" style="background:{f.farbe}"></i><span class="truncate text-[16px] font-semibold" style="color:var(--wd-fg)">{f.name}</span></span>
-				{#if f.mitIst}<span class="wd-sub block pl-5 text-[14px]">{tr('Ist')} {f.ist == null ? '–' : fmtNum(f.ist, 0) + ' °C'}</span>{/if}
+				{#if f.mitIst || bereich(wert)}<span class="wd-sub block pl-5 text-[14px]">{#if f.mitIst}{tr('Ist')} {f.ist == null ? '–' : fmtNum(f.ist, 0) + ' °C'}{/if}{f.mitIst && bereich(wert) ? ' · ' : ''}{bereich(wert) ? tr('Soll') + ' ' + bereich(wert) : ''}</span>{/if}
 			</div>
 			<div class="flex shrink-0 items-center gap-2" role="group" aria-label={tr('Solltemperatur {name}', { name: f.name })}>
 				<button class={RUND} aria-label={tr('5 Grad weniger')} onclick={() => stufe(f.ort, f.soll, -5)}>−</button>
@@ -115,6 +142,16 @@
 			</div>
 		</div>
 	{/each}
+
+	<div class="flex shrink-0 items-center justify-between gap-x-3 gap-y-2 {schmal ? 'flex-wrap' : ''}">
+		<span class="min-w-0 flex-1 text-[16px] font-semibold {schmal ? 'basis-full' : ''}" style="color:var(--wd-fg)">{tr('Sollbereich')}<span class="wd-sub block text-[14px] font-normal">{tr('gilt auch für den Zeitplan')}</span></span>
+		<div class="flex shrink-0 items-center gap-2" role="group" aria-label={tr('Sollbereich')}>
+			<button class={RUND} aria-label={tr('Bereich enger')} onclick={() => spanneStufe(-5)}>−</button>
+			<span class="w-[84px] text-center font-mono text-[20px] font-medium tabular-nums" style="color:var(--wd-fg)" aria-live="polite">±{spanne}°</span>
+			<button class={RUND} aria-label={tr('Bereich weiter')} onclick={() => spanneStufe(5)}>+</button>
+			<span class="w-[62px]"></span>
+		</div>
+	</div>
 
 	{#if timerEntity}
 		<div class="shrink-0 border-t pt-3" style="border-color:rgba(var(--wd-rgb),.12)"><GlutTimer entity={timerEntity} {schmal} {editing} /></div>

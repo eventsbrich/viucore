@@ -3,7 +3,7 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { deviceWidgets } from '#lib/server/devices.ts';
-import { beendeManuell, glutAnzeige, setzeManuell } from '#lib/server/glutwerk.ts';
+import { beendeManuell, glutAnzeige, setzeManuell, setzeSpanne } from '#lib/server/glutwerk.ts';
 
 export const GET: RequestHandler = async ({ locals }) => {
 	const d = locals.device;
@@ -13,9 +13,10 @@ export const GET: RequestHandler = async ({ locals }) => {
 export const POST: RequestHandler = async ({ locals, request }) => {
 	const d = locals.device;
 	if (!locals.user && !(d && !d.config.readOnly && deviceWidgets(d, 'glutmanuell').length)) error(403, 'Für dieses Tablet nicht freigegeben');
-	const b = (await request.json().catch(() => null)) as { ort?: unknown; soll?: unknown; ende?: boolean } | null;
+	const b = (await request.json().catch(() => null)) as { ort?: unknown; soll?: unknown; ende?: boolean; spanne?: unknown } | null;
 	try {
 		if (b?.ende === true) beendeManuell();
+		else if (b && 'spanne' in b) setzeSpanne(b.spanne);
 		else setzeManuell(b?.ort, b?.soll);
 	} catch (e) {
 		error(400, (e as Error).message);

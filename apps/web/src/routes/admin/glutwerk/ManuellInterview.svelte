@@ -2,12 +2,12 @@
 	import { t as tr, gebiet } from '#lib/i18n.svelte.ts';
 	// Manueller Plan als Interview: gleiche Fenster wie beim KI-Plan, aber alles selbst eingetragen
 	import { BTN, BTN_DANGER, BTN_PRIMARY, FIELD, SELECT, HINT } from '#lib/admin/ui.ts';
-	import { mitZeit, parseSoll, sollText, type Glutwerk, type Ort, type Schritt } from '#lib/glutwerk.ts';
+	import { mitZeit, parseSoll, sollText, type GlutKammern, type Glutwerk, type Ort, type Schritt } from '#lib/glutwerk.ts';
 	import InterviewFenster from './InterviewFenster.svelte';
 
 	let { offen = $bindable(), kammern, busy, fehler, speichern, editor, beispiel }: {
 		offen: boolean;
-		kammern: { kammerA: string; kammerB: string };
+		kammern: GlutKammern;
 		busy: boolean;
 		fehler: string;
 		speichern: (p: Glutwerk) => void;
@@ -20,7 +20,7 @@
 	const iso = (d: Date) => d.toLocaleDateString('sv');
 	const in_ = (n: number) => iso(new Date(Date.now() + n * 86_400_000));
 	const samstag = in_((6 - new Date().getDay() + 7) % 7 || 7);
-	const leer = () => ({ name: '', portionen: '', datum: '', zeit: '18:00', kammerA: kammern.kammerA, kammerB: kammern.kammerB, zutaten: '', zubereitung: '' });
+	const leer = () => ({ name: '', portionen: '', datum: '', zeit: '18:00', zutaten: '', zubereitung: '' });
 	const leerSchritt = (): Eintrag => ({ vor: 0, zeit: '', ort: 'a', wo: '', soll: '', text: '' });
 	let a = $state(leer());
 	let liste = $state<Eintrag[]>([]);
@@ -33,7 +33,6 @@
 		{ titel: 'Wie soll der Plan heißen?', tipp: 'Unter diesem Namen findest du ihn später in der Liste.' },
 		{ titel: 'Für wie viele Personen?', tipp: 'Steht später beim Rezept. Darf leer bleiben.' },
 		{ titel: 'Wann soll das Essen auf dem Tisch stehen?', tipp: 'Das Datum kannst du auch später eintragen.' },
-		{ titel: 'Welche Kammern nutzt du?', tipp: 'So heißen sie im Zeitplan und in den Widgets.' },
 		{ titel: 'Was brauchst du an Zutaten?', tipp: 'Eine Zutat je Zeile, dann passt sie auf den Einkaufszettel. Darf leer bleiben.' },
 		{ titel: 'Wie wird es zubereitet?', tipp: 'Ein Absatz je Schritt. Darf leer bleiben.' },
 		{ titel: 'Was passiert wann?', tipp: 'Trage die Schritte einzeln ein. ViuCore sortiert sie nach Uhrzeit.' },
@@ -45,8 +44,8 @@
 	const CHIP = 'min-h-11 rounded-full border px-4 text-sm font-medium ';
 	const chip = (an: boolean) => CHIP + (an ? 'border-glow bg-glow/15' : 'border-[var(--vc-line)] hover:bg-white/[.06]');
 
-	let weiterOk = $derived(nr === 0 ? !!a.name.trim() : nr === 2 ? !!a.zeit : nr === 3 ? !!a.kammerA.trim() && !!a.kammerB.trim() : true);
-	let ueberspringen = $derived((nr === 1 && !a.portionen.trim()) || (nr === 4 && !a.zutaten.trim()) || (nr === 5 && !a.zubereitung.trim()) || (nr === 6 && !liste.length && !s.text.trim() && !s.zeit));
+	let weiterOk = $derived(nr === 0 ? !!a.name.trim() : nr === 2 ? !!a.zeit : true);
+	let ueberspringen = $derived((nr === 1 && !a.portionen.trim()) || (nr === 3 && !a.zutaten.trim()) || (nr === 4 && !a.zubereitung.trim()) || (nr === 5 && !liste.length && !s.text.trim() && !s.zeit));
 
 	const sortiert = (l: Eintrag[]) => l.toSorted((x, y) => y.vor - x.vor || x.zeit.localeCompare(y.zeit));
 	/** Eingetragene Schritte plus Servieren zur Zielzeit */
@@ -54,7 +53,7 @@
 	function planAus(l: Eintrag[]): Glutwerk {
 		const d = new Date((a.datum || '2026-01-10') + 'T12:00');
 		d.setDate(d.getDate() - (l[0]?.vor ?? 0));
-		return { id: '', name: a.name, datum: a.datum && iso(d), portionen: a.portionen, kammerA: a.kammerA, kammerB: a.kammerB, zutaten: a.zutaten, zubereitung: a.zubereitung, schritte: l.map(({ vor: _, ...x }) => ({ ...x })) };
+		return { id: '', name: a.name, datum: a.datum && iso(d), portionen: a.portionen, kammerA: kammern.kammerA, kammerB: kammern.kammerB, zutaten: a.zutaten, zubereitung: a.zubereitung, schritte: l.map(({ vor: _, ...x }) => ({ ...x })) };
 	}
 	// Der Plan kennt nur Uhrzeiten; ein neuer Tag beginnt, wenn sie zurückspringt. Größere Lücken lassen sich nicht speichern.
 	let luecke = $derived(mitZeit({ ...planAus(ablauf), datum: '2026-01-10' }).some((x, i) => x.tag !== ablauf[0].vor - ablauf[i].vor));
@@ -74,7 +73,7 @@
 		return true;
 	}
 	function vorWeiter() {
-		if (nr !== 6) return true;
+		if (nr !== 5) return true;
 		if ((bearbeitet >= 0 || s.text.trim() || s.zeit) && !uebernehmen()) return false; // angefangenen Schritt nicht verlieren
 		if (luecke) return false;
 		return true;
@@ -105,7 +104,7 @@
 
 	const tag = (d: string) => (d ? new Date(d + 'T12:00').toLocaleDateString(gebiet(), { weekday: 'long', day: 'numeric', month: 'long' }) : tr('Ohne Datum'));
 	const tagName = (vor: number) => (vor === 0 ? tr('Grilltag') : vor === 1 ? tr('Tag davor') : tr('{n} Tage davor', { n: vor }));
-	const ortName = (x: Schritt) => (x.ort === 'a' ? a.kammerA : x.ort === 'b' ? a.kammerB : x.wo);
+	const ortName = (x: Schritt) => (x.ort === 'a' ? kammern.kammerA : x.ort === 'b' ? kammern.kammerB : x.wo);
 	const soll = (x: Schritt) => {
 		const w = x.ort ? parseSoll(x.soll) : undefined;
 		return w ? ' · ' + sollText(w) : w === null ? ' · ' + tr('aus') : '';
@@ -115,10 +114,9 @@
 		[tr('Name'), a.name, 0],
 		[tr('Personen'), a.portionen || '–', 1],
 		[tr('Servieren'), `${tag(a.datum)}, ${a.zeit}`, 2],
-		[tr('Kammern'), `${a.kammerA}, ${a.kammerB}`, 3],
-		[tr('Zutaten'), zeilen(a.zutaten) || '–', 4],
-		[tr('Zubereitung'), zeilen(a.zubereitung) ? tr('{n} Absätze', { n: zeilen(a.zubereitung) }) : '–', 5],
-		[tr('Zeitplan'), tr('{n} Schritte', { n: ablauf.length }), 6]
+		[tr('Zutaten'), zeilen(a.zutaten) || '–', 3],
+		[tr('Zubereitung'), zeilen(a.zubereitung) ? tr('{n} Absätze', { n: zeilen(a.zubereitung) }) : '–', 4],
+		[tr('Zeitplan'), tr('{n} Schritte', { n: ablauf.length }), 5]
 	] as [string, string, number][]);
 </script>
 
@@ -146,15 +144,10 @@
 				<label class="grid gap-1 text-sm">{tr('Uhrzeit')}<input type="time" class="{FIELD} w-full min-w-0" bind:value={a.zeit} required /></label>
 			</div>
 		{:else if nr === 3}
-			<div class="grid gap-4 sm:grid-cols-2">
-				<label class="grid gap-1 text-sm">{tr('Name der Kammer 1')}<input data-fokus class="{FIELD} w-full min-w-0" bind:value={a.kammerA} maxlength="30" /></label>
-				<label class="grid gap-1 text-sm">{tr('Name der Kammer 2')}<input class="{FIELD} w-full min-w-0" bind:value={a.kammerB} maxlength="30" /></label>
-			</div>
-		{:else if nr === 4}
 			<textarea data-fokus class="{FIELD} w-full min-w-0" rows="9" bind:value={a.zutaten} maxlength="4000" aria-labelledby={id} placeholder={tr('3 kg Schweinenacken') + '\n' + tr('2 EL Paprikapulver')}></textarea>
-		{:else if nr === 5}
+		{:else if nr === 4}
 			<textarea data-fokus class="{FIELD} w-full min-w-0" rows="9" bind:value={a.zubereitung} maxlength="8000" aria-labelledby={id}></textarea>
-		{:else if nr === 6}
+		{:else if nr === 5}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="grid gap-3" onkeydown={enter}>
 				<div class="grid grid-cols-2 gap-3">
@@ -164,8 +157,8 @@
 					<label class="grid gap-1 text-sm">{tr('Uhrzeit')}<input data-fokus type="time" class="{FIELD} w-full min-w-0" bind:value={s.zeit} /></label>
 					<label class="grid gap-1 text-sm">{tr('Ort')}
 						<select class="{SELECT} w-full min-w-0" bind:value={s.ort}>
-							<option value="a">{a.kammerA}</option>
-							<option value="b">{a.kammerB}</option>
+							<option value="a">{kammern.kammerA}</option>
+							{#if kammern.anzahl === 2}<option value="b">{kammern.kammerB}</option>{/if}
 							<option value="">{tr('Anderer Ort')}</option>
 						</select>
 					</label>

@@ -20,18 +20,20 @@
 	let liste = $derived(mitZeit(glut.plan));
 	let alle = $derived(abschnitte(liste, ort));
 	// Gibt der Plan dieser Kammer keinen Sollwert, wird sie nicht gebraucht – im Editor bleibt sie blass sichtbar
-	let gebraucht = $derived(!liste.length || alle.length > 0);
+	let gebraucht = $derived(!(ort === 'b' && glut.plan.anzahl === 1) && (!liste.length || alle.length > 0));
 	let soll = $derived(sollBei(alle, glut.jetzt));
 	let spaeter = $derived(alle.find((a) => a.von > glut.jetzt));
 	let naechster = $derived(liste.find((s) => s.ort === ort && s.t > glut.jetzt));
+	let kern = $derived(glut.kern(ort));
 	let diff = $derived(ist == null || !soll ? null : abweichung(ist, soll));
 	let status = $derived.by(() => {
 		if (!soll) return { text: spaeter ? tr('Startet um {zeit}', { zeit: new Date(spaeter.von).toLocaleTimeString(gebiet(), { hour: '2-digit', minute: '2-digit' }) }) : tr('Kein Sollwert'), farbe: 'rgba(var(--wd-rgb), .7)', d: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18' };
 		if (diff == null) return { text: tr('Kein Messwert'), farbe: 'rgba(var(--wd-rgb), .7)', d: 'M5 12h14' };
-		if (Math.abs(diff) <= Number(toleranz)) return { text: tr('Im Soll'), farbe: ACCENTS.gruen, d: 'M5 12.5l4.5 4.5L19 7.5' };
+		if (Math.abs(diff) <= (soll.hi > soll.lo ? 0 : Number(toleranz))) return { text: tr('Im Soll'), farbe: ACCENTS.gruen, d: 'M5 12.5l4.5 4.5L19 7.5' };
 		return diff > 0 ? { text: tr('{n}° zu heiß', { n: Math.round(diff) }), farbe: ACCENTS.rot, d: 'M12 19V5M6 11l6-6 6 6' } : { text: tr('{n}° zu kalt', { n: Math.round(-diff) }), farbe: ACCENTS.blau, d: 'M12 5v14M6 13l6 6 6-6' };
 	});
 
+	const FUEHLER_ICON = { kabel: 'M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5', funk: 'M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 14 0M2 9.3a15 15 0 0 1 20 0' };
 	// Skala: Halbkreis wie bei der Rundanzeige
 	const LEN = Math.PI * 86;
 	let max = $derived(Math.max(200, Math.ceil((Math.max(0, ist ?? 0, ...alle.map((a) => a.hi)) + 20) / 50) * 50));
@@ -53,10 +55,23 @@
 	<svg role="img" aria-label="{name}: {tr('Ist')} {fmtNum(ist, 0)} °C, {tr('Soll')} {soll ? sollText(soll) : '–'}" viewBox="0 0 200 116" class="min-h-0 w-full max-w-[260px] flex-1">
 		<path d="M14 106 A86 86 0 0 1 186 106" fill="none" stroke="rgba(var(--wd-rgb), .12)" stroke-width="14" stroke-linecap="round" />
 		<path d="M14 106 A86 86 0 0 1 186 106" fill="none" stroke={c} stroke-width="14" stroke-linecap="round" stroke-dasharray="{LEN} {LEN + 20}" stroke-dashoffset={LEN * (1 - anteil(ist ?? 0))} opacity={ist == null ? 0 : 1} style="transition:stroke-dashoffset 1s ease-out" />
-		{#if marke}<path d="M14 106 A86 86 0 0 1 186 106" fill="none" stroke="var(--wd-fg)" stroke-width="22" stroke-dasharray="{(marke.bis - marke.von) * LEN} {LEN * 2}" stroke-dashoffset={-marke.von * LEN} opacity=".85" />{/if}
+		{#if marke}<path d="M14 106 A86 86 0 0 1 186 106" fill="none" stroke={soll && soll.hi > soll.lo ? ACCENTS.gruen : 'var(--wd-fg)'} stroke-width="22" stroke-dasharray="{(marke.bis - marke.von) * LEN} {LEN * 2}" stroke-dashoffset={-marke.von * LEN} opacity={soll && soll.hi > soll.lo ? 0.6 : 0.85} />{/if}
 		<text x="100" y="92" text-anchor="middle" fill="var(--wd-fg)" font-size="42" font-weight="500" style="font-family:var(--font-mono)">{fmtNum(ist, 0)}</text>
 		<text x="100" y="110" text-anchor="middle" fill="rgba(var(--wd-rgb), .65)" font-size="13">°C</text>
 	</svg>
+	{#if kern.length}
+		<ul class="mb-1.5 grid w-full shrink-0 gap-x-3 gap-y-1 {kern.length > 1 ? 'grid-cols-2' : ''}" aria-label={tr('Kerntemperatur')}>
+			{#each kern as f, i (i)}
+				{@const fertig = f.ist != null && f.ziel > 0 && f.ist >= f.ziel}
+				<li class="min-w-0 text-center">
+					<span class="flex min-w-0 items-center justify-center gap-1.5 text-[13px] leading-4">
+					<svg role="img" aria-label={f.typ === 'funk' ? tr('kabellos') : tr('mit Kabel')} class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(var(--wd-rgb), .65)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d={FUEHLER_ICON[f.typ]} /></svg>
+					<span class="wd-sub min-w-0 truncate">{f.name}</span></span>
+					<span class="block text-[15px] leading-5 tabular-nums" style="color:{fertig ? ACCENTS.gruen : 'var(--wd-fg)'}"><b class="font-semibold">{fertig ? '✓ ' : ''}{f.ist == null ? '–' : fmtNum(f.ist, 0) + '°'}</b>{#if f.ziel}<span class="wd-sub">{` / ${f.ziel}°`}</span>{/if}</span>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 	<div class="flex items-center gap-1.5 text-[16px] font-semibold" style="color:{status.farbe}">
 		<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d={status.d} /></svg>{status.text}
 	</div>

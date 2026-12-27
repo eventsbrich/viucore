@@ -98,10 +98,7 @@
 			</div>
 		{:else if nr === 5}
 			<label class="grid gap-1 text-sm">{tr('Dein Grill')}<input data-fokus class="{FIELD} w-full min-w-0" bind:value={grill.grill} maxlength="300" placeholder={tr('z. B. Gasgrill mit großer und kleiner Kammer')} /></label>
-			<div class="grid gap-4 sm:grid-cols-2">
-				<label class="grid gap-1 text-sm">{tr('Name der Kammer 1')}<input class="{FIELD} w-full min-w-0" bind:value={grill.kammerA} maxlength="30" /></label>
-				<label class="grid gap-1 text-sm">{tr('Name der Kammer 2')}<input class="{FIELD} w-full min-w-0" bind:value={grill.kammerB} maxlength="30" /></label>
-			</div>
+			<p class={HINT}>{tr('Name und Anzahl der Kammern stellst du auf der Glutwerk-Seite unter „Grill einrichten“ ein.')}</p>
 			{#if aufgaben.length > 1}
 				<label class="grid gap-1 text-sm">{tr('KI-Aufgabe in Home Assistant')}
 					<select class="{SELECT} w-full min-w-0" bind:value={grill.entity}>

@@ -41,7 +41,7 @@
 	// nur Kammern, denen der Plan einen Sollwert gibt; ohne jeden Sollwert beide
 	let orte = $derived.by(() => {
 		const mit = (['a', 'b'] as const).filter((o) => abschnitte(liste, o).length);
-		return mit.length ? mit : (['a', 'b'] as const);
+		return mit.length ? mit : glut.plan.anzahl === 1 ? (['a'] as const) : (['a', 'b'] as const);
 	});
 	// Maße: gleich hohe Felder, darunter eine gemeinsame Zeitachse
 	const L = 46, R = 20, KOPF = 46, TITEL = 34, ACHSE = 26;

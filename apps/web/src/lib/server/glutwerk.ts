@@ -1,8 +1,8 @@
 // Speicher für Grill-Zeitpläne samt Rezept. Einer ist aktiv und erscheint in den Glutwerk-Widgets.
 import { randomUUID } from 'node:crypto';
 import { getSetting, setSetting } from './db';
-import { LEER, MANUELL_MAX, MANUELL_MIN, mitZeit, pruefe, type Glutwerk, type ManuellSchritt, type PlanStat } from '../glutwerk';
-import { getGlutKi } from './glutwerkki';
+import { LEER, MANUELL_MAX, MANUELL_MIN, SPANNE, SPANNE_MAX, mitSpanne, mitZeit, pruefe, type Glutwerk, type ManuellSchritt, type PlanStat } from '../glutwerk';
+import { getFuehler, getKammern, messwert } from './glutkammern';
 
 const KEY = 'glutwerk';
 interface Speicher {
@@ -10,10 +10,15 @@ interface Speicher {
 	plaene: Glutwerk[];
 	stat: Record<string, PlanStat>;
 }
-export const getSpeicher = (): Speicher => ({ aktiv: '', plaene: [], stat: {}, ...getSetting<Partial<Speicher>>(KEY, {}) });
+export function getSpeicher(): Speicher {
+	const s = { aktiv: '', plaene: [], stat: {}, ...getSetting<Partial<Speicher>>(KEY, {}) };
+	const { kammerA, kammerB } = getKammern();
+	return { ...s, plaene: s.plaene.map((p) => ({ ...p, kammerA, kammerB })) };
+}
 export function getGlutwerk(): Glutwerk {
 	const s = getSpeicher();
-	return { ...LEER, ...s.plaene.find((p) => p.id === s.aktiv) };
+	const { kammerA, kammerB } = getKammern();
+	return { ...LEER, kammerA, kammerB, ...s.plaene.find((p) => p.id === s.aktiv) };
 }
 const finde = (s: Speicher, id: string) => {
 	const p = s.plaene.find((x) => x.id === id);
@@ -79,7 +84,7 @@ export function getManuell(jetzt = Date.now()): ManuellSchritt[] | null {
 }
 export const beendeManuell = () => setSetting(MANUELL, {});
 export function setzeManuell(ort: unknown, soll: unknown, jetzt = Date.now()) {
-	if (ort !== 'a' && ort !== 'b') throw new Error('Unbekannte Kammer.');
+	if (ort !== 'a' && (ort !== 'b' || getKammern().anzahl === 1)) throw new Error('Unbekannte Kammer.');
 	const n = Math.round(Number(soll));
 	if (soll !== 'aus' && !(typeof soll === 'number' && n >= MANUELL_MIN && n <= MANUELL_MAX)) throw new Error(`Bitte ${MANUELL_MIN} bis ${MANUELL_MAX} °C eintragen.`);
 	const wert = soll === 'aus' ? 'aus' : String(n);
@@ -92,15 +97,28 @@ export function setzeManuell(ort: unknown, soll: unknown, jetzt = Date.now()) {
 	setSetting(MANUELL, { schritte: s.slice(-200) });
 	beendeTest();
 }
-/** Der gerade gültige Plan mit echten Zeiten: manueller Modus oder aktiver Zeitplan */
-export function getLaufend(jetzt = Date.now()): Glutwerk {
+// ---------- Sollbereich: feste Sollwerte gelten auf Tablets und für Warnungen als Bereich ----------
+export const getSpanne = () => getSetting<number>('glutwerk_spanne', SPANNE);
+export function setzeSpanne(n: unknown) {
+	if (typeof n !== 'number' || !(n >= 0 && n <= SPANNE_MAX)) throw new Error(`Bitte 0 bis ${SPANNE_MAX} °C eintragen.`);
+	setSetting('glutwerk_spanne', Math.round(n));
+}
+/** Für die Anzeige: Sollbereiche statt fester Werte und nur vorhandene Kammern */
+const alsBereich = (p: Glutwerk): Glutwerk => {
+	const spanne = getSpanne();
+	const { anzahl } = getKammern();
+	// nur eine Kammer: Schritte alter Pläne für die zweite bleiben als Text stehen, ihr Sollwert zählt nicht mehr
+	return { ...p, spanne, anzahl, schritte: p.schritte.map((s) => (s.ort === 'b' && anzahl === 1 ? { ...s, ort: '' as const, wo: p.kammerB, soll: '' } : { ...s, soll: mitSpanne(s.soll, spanne) })) };
+};
+/** Der gerade gültige Plan mit echten Zeiten und Sollbereichen: manueller Modus oder aktiver Zeitplan */
+export const getLaufend = (jetzt = Date.now()) => alsBereich(laufend(jetzt));
+function laufend(jetzt: number): Glutwerk {
 	const p = getGlutwerk();
 	const m = getManuell(jetzt);
 	if (!m) return p;
 	const uhr = (t: number) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 	const ende = Math.ceil((jetzt + 30 * 60_000) / 600_000) * 600_000; // unsichtbarer Endpunkt, damit der letzte Sollwert weiterläuft
-	const { kammerA, kammerB } = p.id ? p : getGlutKi();
-	return { ...p, kammerA, kammerB, manuell: { seit: m[0].t }, schritte: [...m.map((x) => ({ zeit: uhr(x.t), ort: x.ort, wo: '', soll: x.soll, text: '', t: x.t })), { zeit: uhr(ende), ort: '' as const, wo: '', soll: '', text: '', t: ende }] };
+	return { ...p, manuell: { seit: m[0].t }, schritte: [...m.map((x) => ({ zeit: uhr(x.t), ort: x.ort, wo: '', soll: x.soll, text: '', t: x.t })), { zeit: uhr(ende), ort: '' as const, wo: '', soll: '', text: '', t: ende }] };
 }
 
 // ---------- Testlauf: ganzer Plan im Zeitraffer mit erfundenen Temperaturen ----------
@@ -123,7 +141,8 @@ export const beendeTest = () => void (test = null);
 /** Was die Widgets zeigen: manueller Modus oder aktiver Plan – oder während eines Testlaufs der Testplan */
 export function glutAnzeige() {
 	const t = getTest();
-	if (!t) return getLaufend();
+	const fuehler = getFuehler().map((f) => ({ ...f, ist: messwert(f.entity) }));
+	if (!t) return { ...getLaufend(), fuehler };
 	const p = holePlan(t.id);
-	return { ...p, datum: p.datum || new Date().toLocaleDateString('sv'), test: { vergangen: t.vergangen, dauer: t.dauer } };
+	return { ...alsBereich(p), fuehler, datum: p.datum || new Date().toLocaleDateString('sv'), test: { vergangen: t.vergangen, dauer: t.dauer } };
 }

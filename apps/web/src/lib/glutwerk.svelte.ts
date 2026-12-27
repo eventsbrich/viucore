@@ -1,6 +1,6 @@
 // Glutwerk im Browser: ein gemeinsamer Abruf und eine gemeinsame Uhr für alle Glutwerk-Widgets der Seite
 import { t as tr } from './i18n.svelte.ts';
-import { LEER, mitZeit, simuliere, type Glutwerk } from './glutwerk.ts';
+import { LEER, abschnitte, mitZeit, simuliere, type Glutwerk } from './glutwerk.ts';
 
 class Stand {
 	plan = $state<Glutwerk>(LEER);
@@ -19,6 +19,15 @@ class Stand {
 
 	/** Erfundener Verlauf bis jetzt; null = kein Testlauf, dann gelten die echten Werte */
 	testVerlauf = (ort: 'a' | 'b') => this.kurven?.[ort].filter((p) => p.t <= this.jetzt) ?? null;
+
+	/** Kernfühler einer Kammer; im Testlauf steigt die Temperatur bis zum Ende der Kammer aufs Ziel */
+	kern = (ort: 'a' | 'b') => {
+		const hier = (this.plan.fuehler ?? []).filter((f) => f.ort === ort);
+		if (!this.test) return hier;
+		const a = abschnitte(mitZeit(this.plan), ort);
+		const anteil = a.length ? Math.min(1, Math.max(0, (this.jetzt - a[0].von) / (a.at(-1)!.bis - a[0].von))) : 0;
+		return hier.map((f) => ({ ...f, ist: Math.round(8 + ((f.ziel || 74) - 8) * anteil ** 0.6) }));
+	};
 
 	private ticken = () => {
 		if (this.test) {
@@ -45,7 +54,7 @@ class Stand {
 		return this.plan.manuell ? tr('Manueller Modus') : this.plan.name;
 	}
 	/** Sollwert setzen oder manuellen Modus beenden; liefert eine Fehlermeldung oder '' */
-	sende = async (b: { ort: 'a' | 'b'; soll: number | 'aus' } | { ende: true }): Promise<string> => {
+	sende = async (b: { ort: 'a' | 'b'; soll: number | 'aus' } | { ende: true } | { spanne: number }): Promise<string> => {
 		try {
 			const r = await fetch('/api/glutwerk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
 			if (!r.ok) return String(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? 'Das hat nicht geklappt.');

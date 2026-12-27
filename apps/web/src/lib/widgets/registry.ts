@@ -550,7 +550,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		fields: [
 			{ key: 'kammer', label: 'Kammer', kind: 'select', options: opt(['a', 'Kammer 1'], ['b', 'Kammer 2']) },
 			{ key: 'entity', label: 'Temperatur', kind: 'entity', domains: SENSORS, optional: true },
-			{ key: 'toleranz', label: 'Erlaubte Abweichung', kind: 'range', min: 0, max: 30, step: 1, def: 10, unit: '°' },
+			{ key: 'toleranz', label: 'Erlaubte Abweichung (nur ohne Sollbereich)', kind: 'range', min: 0, max: 30, step: 1, def: 10, unit: '°' },
 			{ key: 'color', label: 'Farbe', kind: 'select', options: GLUT_FARBEN }
 		],
 		component: GlutKammer
@@ -573,9 +573,8 @@ export const WIDGETS: Record<string, WidgetDef> = {
 	},
 	glutmanuell: {
 		type: 'glutmanuell', group: 'Steuerung', name: 'Glutwerk: Manuell', description: 'Solltemperaturen beider Kammern und Grill-Timer direkt am Tablet einstellen, ohne Zeitplan',
-		icon: ICONS.flamme, size: { w: 604, h: 420 }, defaults: { farbeA: 'orange', farbeB: 'tuerkis', kammern: '2' },
+		icon: ICONS.flamme, size: { w: 604, h: 420 }, defaults: { farbeA: 'orange', farbeB: 'tuerkis' },
 		fields: [
-			{ key: 'kammern', label: 'Kammern', kind: 'select', options: opt(['2', 'Kammer 1 und 2'], ['1', 'Nur Kammer 1']) },
 			{ key: 'kammerAEntity', label: 'Temperatur Kammer 1', kind: 'entity', domains: SENSORS, optional: true },
 			{ key: 'kammerBEntity', label: 'Temperatur Kammer 2', kind: 'entity', domains: SENSORS, optional: true },
 			{ key: 'timerEntity', label: 'Timer', kind: 'entity', domains: ['timer'], optional: true },

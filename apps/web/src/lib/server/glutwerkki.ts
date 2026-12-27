@@ -2,16 +2,15 @@
 // Die KI nennt nur Schritte mit Dauer – die Uhrzeiten rechnet ViuCore selbst von der Zielzeit zurück.
 import { getSetting, setSetting } from './db';
 import { ha } from './ha';
-import { LEER, leseKiSchritte, pruefe, rueckwaerts, zielOk, type Glutwerk } from '../glutwerk';
+import { getKammern } from './glutkammern';
+import { leseKiSchritte, pruefe, rueckwaerts, zielOk, type GlutKammern, type Glutwerk } from '../glutwerk';
 
 export interface GlutKi {
 	entity: string; // ai_task.* – leer = erste erreichbare
 	grill: string;
-	kammerA: string;
-	kammerB: string;
 }
 const KEY = 'glutwerk_ki';
-export const getGlutKi = (): GlutKi => ({ entity: '', grill: '', kammerA: 'Kammer 1', kammerB: 'Kammer 2', ...getSetting<Partial<GlutKi>>(KEY, {}) });
+export const getGlutKi = (): GlutKi => ({ entity: '', grill: '', ...getSetting<Partial<GlutKi>>(KEY, {}) });
 export const glutKiAufgaben = () =>
 	[...ha.states.values()].filter((s) => s.entity_id.startsWith('ai_task.')).map((s) => ({ id: s.entity_id, name: String(s.attributes.friendly_name ?? s.entity_id), da: s.state !== 'unavailable' }));
 
@@ -21,13 +20,13 @@ export interface KiAnfrage extends GlutKi {
 	datum: string;
 	zeit: string;
 }
-const rahmen = (a: KiAnfrage) => `Du planst einen Grilltag (BBQ) und schreibst auf Deutsch. Antworte knapp.
+const rahmen = (a: KiAnfrage & GlutKammern) => `Du planst einen Grilltag (BBQ) und schreibst auf Deutsch. Antworte knapp.
 
 Wunsch: ${a.wunsch}
 Portionen: ${a.portionen || 'keine Angabe, sinnvoll wählen'}
 Serviert wird am ${a.datum} um ${a.zeit} Uhr.
 Grill: ${a.grill || 'Grill mit Deckel'}
-Kammer 1 heißt „${a.kammerA}“, Kammer 2 heißt „${a.kammerB}“. Beide sind getrennt regelbar. Nutze Kammer 2 nur, wenn es sinnvoll ist.
+${a.anzahl === 1 ? `Der Grill hat nur eine Kammer, sie heißt „${a.kammerA}“ (Kammer 1). Kammer 2 gibt es nicht.` : `Kammer 1 heißt „${a.kammerA}“, Kammer 2 heißt „${a.kammerB}“. Beide sind getrennt regelbar. Nutze Kammer 2 nur, wenn es sinnvoll ist.`}
 Beachte sichere Kerntemperaturen (Geflügel mindestens 74 °C, Hackfleisch mindestens 70 °C) und halte Warmes über 60 °C. Verwende genau das gewünschte Fleischstück (z. B. Pollo fino = ausgelöste Hähnchenoberkeule, keine Brust).`;
 const zeitplan = `Nenne nur die Arbeitsschritte, noch kein Rezept. Regeln:
 - Eine Zeile je Schritt, genau in diesem Format: GERICHT | ORT | SOLL | DAUER | TEXT
@@ -45,14 +44,15 @@ Schreibe dazu nur das Rezept, passend zu diesem Zeitplan. Höchstens 18 Zutaten 
 
 export async function kiVorschlag(roh: Partial<KiAnfrage>): Promise<Glutwerk> {
 	const txt = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-	const a: KiAnfrage = {
+	const a: KiAnfrage & GlutKammern = {
+		...getKammern(),
 		wunsch: txt(roh.wunsch, 600), portionen: txt(roh.portionen, 40), datum: txt(roh.datum, 10), zeit: txt(roh.zeit, 5),
-		grill: txt(roh.grill, 300), kammerA: txt(roh.kammerA, 30) || LEER.kammerA, kammerB: txt(roh.kammerB, 30) || LEER.kammerB, entity: txt(roh.entity, 80)
+		grill: txt(roh.grill, 300), entity: txt(roh.entity, 80)
 	};
 	if (!a.wunsch) throw new Error('Bitte eintragen, was es geben soll.');
 	if (!zielOk(a.datum, a.zeit)) throw new Error('Bitte Datum und Uhrzeit zum Servieren eintragen.');
 	if (a.entity && !/^ai_task\.[a-z0-9_]+$/.test(a.entity)) throw new Error('Ungültige KI-Aufgabe');
-	setSetting(KEY, { entity: a.entity, grill: a.grill, kammerA: a.kammerA, kammerB: a.kammerB } satisfies GlutKi);
+	setSetting(KEY, { entity: a.entity, grill: a.grill } satisfies GlutKi);
 
 	const alle = glutKiAufgaben();
 	const ki = a.entity ? alle.find((x) => x.id === a.entity) : (alle.find((x) => x.da) ?? alle[0]);
@@ -87,11 +87,12 @@ export async function kiVorschlag(roh: Partial<KiAnfrage>): Promise<Glutwerk> {
 			schritte: feld('Schritte: je Zeile GERICHT | ORT | SOLL | DAUER | TEXT')
 		});
 	let plan = await holePlan();
-	let schritte = leseKiSchritte(zeilen(plan.schritte));
+	const lese = (v: unknown) => leseKiSchritte(a.anzahl === 1 ? zeilen(v).replace(/^([^|\n]*\|\s*)(?:kammer\s*)?2(\s*\|)/gim, (_, vorn, hinten) => vorn + '1' + hinten) : zeilen(v));
+	let schritte = lese(plan.schritte);
 	if (schritte.length < 3) {
 		// Die KI hält sich gelegentlich nicht an das Format: einmal nachfragen
 		plan = await holePlan('\n\nWichtig: Jede Zeile braucht genau fünf Teile, getrennt durch „|“. Jeder Schritt steht in einer eigenen Zeile.');
-		schritte = leseKiSchritte(zeilen(plan.schritte));
+		schritte = lese(plan.schritte);
 	}
 	if (schritte.length < 3) throw new Error('Die KI hat keinen brauchbaren Zeitplan geliefert. Bitte noch einmal versuchen.');
 	const d = {
