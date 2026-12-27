@@ -29,6 +29,7 @@ import Cover from './Cover.svelte';
 import Climate from './Climate.svelte';
 import Camera from './Camera.svelte';
 import LightPlus from './LightPlus.svelte';
+import DimKachel from './DimKachel.svelte';
 import Select from './Select.svelte';
 import Timer from './Timer.svelte';
 import FanSteps from './FanSteps.svelte';
@@ -255,6 +256,18 @@ export const WIDGETS: Record<string, WidgetDef> = {
 			{ key: 'confirm', label: 'Sicherheitsabfrage', kind: 'select', options: opt(['nein', 'Nein – sofort auslösen'], ['ja', 'Ja – zweimal tippen']) }
 		],
 		component: Scene
+	},
+	dimkachel: {
+		type: 'dimkachel', group: 'Steuerung', name: 'Dimm-Kachel', description: 'Dimmbares Licht: Der Farbverlauf der Kachel zeigt die Helligkeit. Ziehen dimmt, Tippen schaltet',
+		icon: 'M3 5h18v14H3zM3 5h10v14H3z', size: { w: 304, h: 96 }, defaults: { name: '', icon: 'licht', color: '', richtung: '' },
+		fields: [
+			{ key: 'entity', label: 'Licht', kind: 'entity', domains: ['light'] },
+			{ key: 'name', label: 'Anzeigename', kind: 'text', placeholder: 'leer = Name aus Home Assistant' },
+			{ key: 'richtung', label: 'Richtung zum Dimmen', kind: 'select', options: opt(['', 'Automatisch'], ['quer', 'Von links nach rechts'], ['hoch', 'Von unten nach oben']) },
+			{ key: 'color', label: 'Farbe', kind: 'select', options: [{ value: '', label: 'Wie die Lampe' }, ...ACCENT_OPTIONS] },
+			{ key: 'icon', label: 'Symbol', kind: 'select', options: ICON_OPTIONS }
+		],
+		component: DimKachel
 	},
 	lightplus: {
 		type: 'lightplus', group: 'Steuerung', name: 'Licht+', description: 'Licht mit Helligkeitsregler und Farbknöpfen',
