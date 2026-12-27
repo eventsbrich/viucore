@@ -8,8 +8,9 @@
 	import Head from '#lib/admin/Head.svelte';
 	import { PANEL, BTN, BTN_PRIMARY, BTN_DANGER, FIELD, SELECT, HINT } from '#lib/admin/ui.ts';
 	import KiInterview from './KiInterview.svelte';
+	import ManuellInterview from './ManuellInterview.svelte';
 	import PlanListe from './PlanListe.svelte';
-	import { LEER, VORLAGE, aufZiel, sollText, parseSoll, mitZeit, zielOk, type Glutwerk, type Schritt } from '#lib/glutwerk.ts';
+	import { VORLAGE, aufZiel, sollText, parseSoll, mitZeit, zielOk, type Glutwerk, type Schritt } from '#lib/glutwerk.ts';
 
 	let { data, form }: PageProps = $props();
 	let plan = $state<Glutwerk | null>(null);
@@ -26,6 +27,9 @@
 	let kiOffen = $state(false);
 	let kiLaeuft = $state(false);
 	let kiFehler = $state('');
+	let manuell: ManuellInterview | undefined = $state();
+	let manuellOffen = $state(false);
+	let manuellFehler = $state('');
 
 	// nach dem Ende des Testlaufs den Knopf wieder freigeben
 	$effect(() => {
@@ -49,7 +53,7 @@
 			if (r?.vorschlag) {
 				kiOffen = false;
 				interview?.zuruecksetzen();
-				if (geaendert()) kiFertig = r.vorschlag;
+				if (geaendert() || manuellOffen) kiFertig = r.vorschlag;
 				else zeigeVorschlag(r.vorschlag);
 			} else kiFehler = form && 'error' in form && form.error ? String(form.error) : 'Die KI hat nicht geantwortet. Bitte noch einmal versuchen.';
 		} catch {
@@ -58,6 +62,32 @@
 		} finally {
 			kiLaeuft = false;
 		}
+	}
+	function manuellStarten() {
+		if (geaendert() && !confirm(tr('Änderungen verwerfen?'))) return;
+		plan = null;
+		ungespeichert = false;
+		manuellFehler = '';
+		manuellOffen = true;
+	}
+	async function manuellSpeichern(p: Glutwerk) {
+		manuellFehler = '';
+		let r: { id?: string } | null = null;
+		try {
+			r = await post('save', p);
+		} catch {
+			busy = false;
+		}
+		if (!r?.id) return void (manuellFehler = form && 'error' in form && form.error ? String(form.error) : 'Der Plan konnte nicht gespeichert werden. Bitte noch einmal versuchen.');
+		gewaehltId = r.id;
+		manuellOffen = false;
+		manuell?.zuruecksetzen();
+	}
+	/** Angaben aus dem Interview oder das Beispiel ungespeichert im Editor öffnen */
+	function imEditor(p: Glutwerk) {
+		manuellOffen = false;
+		open(p);
+		stand = ''; // gilt als geändert, bis gespeichert ist
 	}
 	function umrechnen() {
 		if (plan && zielOk(ziel.datum, ziel.zeit)) plan = { ...plan, ...aufZiel($state.snapshot(plan.schritte), ziel.datum, ziel.zeit) };
@@ -118,7 +148,7 @@
 <Head title={tr('Glutwerk')} desc="Speicher für lange Grilltage: jeder Plan mit Rezept, Uhrzeiten und Solltemperaturen für zwei Kammern. Der aktive Plan erscheint in den Glutwerk-Widgets.">
 	{#snippet actions()}
 		<button class={BTN_PRIMARY} aria-haspopup="dialog" onclick={() => (kiOffen = true)}>{kiLaeuft ? tr('Die KI plant …') : tr('KI-Plan')}</button>
-		<button class={BTN} onclick={() => (!geaendert() || confirm(tr('Änderungen verwerfen?'))) && open(LEER)}>{tr('Manueller Plan')}</button>
+		<button class={BTN} aria-haspopup="dialog" onclick={manuellStarten}>{tr('Manueller Plan')}</button>
 		<button class={BTN} aria-expanded={warnOffen} onclick={() => (warnOffen = !warnOffen)}>{tr('Warnungen aufs Handy')}{data.warnung.an ? ' · ' + tr('an') : ''}</button>
 	{/snippet}
 </Head>
@@ -127,6 +157,8 @@
 {#if form && 'ok' in form && form.ok}<p role="status" class="mb-5 rounded-2xl bg-mint/10 px-4 py-3 text-mint">{tr(String(form.ok))}</p>{/if}
 
 <KiInterview bind:this={interview} bind:offen={kiOffen} ki={data.ki} aufgaben={data.kiAufgaben} laeuft={kiLaeuft} fehler={kiFehler} fragen={kiFragen} />
+
+<ManuellInterview bind:this={manuell} bind:offen={manuellOffen} kammern={data.ki} {busy} fehler={manuellFehler} speichern={manuellSpeichern} editor={(p) => (imEditor(p), manuell?.zuruecksetzen())} beispiel={() => imEditor(VORLAGE)} />
 
 {#if kiFertig}
 	{@const v = kiFertig}
@@ -221,7 +253,7 @@
 	{:else}
 		<div class="{PANEL} grid justify-items-start gap-2 p-6">
 			<h2 class="text-lg font-semibold">{tr('Noch kein Plan gespeichert')}</h2>
-			<p class="text-sm text-muted">{tr('Beim KI-Plan beantwortest du ein paar Fragen und bekommst Rezept und Zeitplan. Beim manuellen Plan trägst du alles selbst ein.')}</p>
+			<p class="text-sm text-muted">{tr('Beim KI-Plan beantwortest du ein paar Fragen und bekommst Rezept und Zeitplan. Beim manuellen Plan führt dich ein Fenster durch alle Angaben, und du trägst sie selbst ein.')}</p>
 		</div>
 	{/if}
 	{#if data.test}<p class="rounded-2xl bg-glow/15 px-4 py-3 text-sm">{tr('Testlauf: Die Glutwerk-Widgets spielen den ganzen Plan in {n} Minuten mit erfundenen Temperaturen ab. Es wird nichts geschaltet, danach erscheinen wieder die echten Werte.', { n: data.test.dauer / 60_000 })}</p>{/if}
@@ -240,7 +272,6 @@
 		<div class="flex flex-wrap items-center gap-3">
 			<button class={BTN} onclick={zurueck}>{tr('← Zur Übersicht')}</button>
 			<h2 class="text-lg font-semibold">{plan.id ? tr('Plan bearbeiten') : ungespeichert ? tr('KI-Plan') : tr('Manueller Plan')}</h2>
-			{#if !plan.id && !ungespeichert && !plan.schritte.length}<button class="min-h-11 px-2 text-sm text-glow underline" onclick={() => (plan = structuredClone(VORLAGE))}>{tr('Mit einem Beispiel füllen')}</button>{/if}
 		</div>
 		{#if ungespeichert}<p class="rounded-2xl bg-glow/15 px-4 py-3">{tr('Vorschlag der KI, noch nicht gespeichert. Bitte Mengen, Zeiten und Kerntemperaturen prüfen.')}</p>{/if}
 		<section class="{PANEL} grid gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
