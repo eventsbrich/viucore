@@ -170,6 +170,7 @@ export const EN_ADMIN3: Record<string, string> = {
 	"1 Minute": "1 minute",
 	"3 Minuten": "3 minutes",
 	"Höchstens alle": "At most every",
+	"Die Antwort der KI war zu lang. Bitte in Home Assistant bei der KI-Aufgabe die maximale Zahl der Antwort-Token erhöhen (z. B. 8000).": "The AI response was too long. Please raise the maximum number of response tokens for the AI task in Home Assistant (e.g. 8000).",
 	"KI-Vorschlag": "AI suggestion",
 	"Rezept und Zeitplan vorschlagen lassen": "Get a recipe and schedule suggested",
 	"Was soll es geben?": "What would you like to cook?",

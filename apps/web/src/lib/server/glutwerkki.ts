@@ -1,5 +1,5 @@
 // KI-Vorschläge für Glutwerk über eine KI-Aufgabe in Home Assistant (ai_task).
-// Die KI nennt nur Minuten vor dem Servieren – die Uhrzeiten rechnet ViuCore selbst von der Zielzeit zurück.
+// Die KI nennt nur Schritte mit Dauer – die Uhrzeiten rechnet ViuCore selbst von der Zielzeit zurück.
 import { getSetting, setSetting } from './db';
 import { ha } from './ha';
 import { LEER, leseKiSchritte, pruefe, rueckwaerts, zielOk, type Glutwerk } from '../glutwerk';
@@ -21,23 +21,27 @@ export interface KiAnfrage extends GlutKi {
 	datum: string;
 	zeit: string;
 }
-const anweisung = (a: KiAnfrage) => `Du planst einen Grilltag (BBQ) und schreibst auf Deutsch. Erstelle Rezept und Zeitplan.
+const rahmen = (a: KiAnfrage) => `Du planst einen Grilltag (BBQ) und schreibst auf Deutsch. Antworte knapp.
 
 Wunsch: ${a.wunsch}
 Portionen: ${a.portionen || 'keine Angabe, sinnvoll wählen'}
 Serviert wird am ${a.datum} um ${a.zeit} Uhr.
 Grill: ${a.grill || 'Grill mit Deckel'}
 Kammer 1 heißt „${a.kammerA}“, Kammer 2 heißt „${a.kammerB}“. Beide sind getrennt regelbar. Nutze Kammer 2 nur, wenn es sinnvoll ist.
+Beachte sichere Kerntemperaturen (Geflügel mindestens 74 °C, Hackfleisch mindestens 70 °C) und halte Warmes über 60 °C. Verwende genau das gewünschte Fleischstück (z. B. Pollo fino = ausgelöste Hähnchenoberkeule, keine Brust).`;
+const zeitplan = `Nenne nur die Arbeitsschritte, noch kein Rezept. Regeln:
+- Eine Zeile je Schritt, genau in diesem Format: GERICHT | ORT | SOLL | DAUER | TEXT
+- Je Gericht 3 bis 5 Schritte in zeitlicher Reihenfolge. Der letzte Schritt jedes Gerichts endet beim Servieren. Beilagen höchstens 1 Schritt.
+- GERICHT = kurzer Name, bei allen Schritten des Gerichts gleich geschrieben.
+- ORT = 1 für Kammer 1, 2 für Kammer 2, sonst der Name des Ortes (Küche, Backofen, Kühlschrank, Kühlbox).
+- SOLL = Temperatur der Kammer in °C als Zahl oder Bereich (z. B. 120 oder 110-120), sonst „-“. Gerichte, die gleichzeitig in einer Kammer liegen, brauchen dieselbe Temperatur.
+- DAUER = übliche Dauer des Schritts in Minuten, ganze Zahl, bis der nächste Schritt des Gerichts beginnt.
+- TEXT = kurze Anweisung mit höchstens 80 Zeichen, wo wichtig mit Kerntemperatur.
+- Marinieren, Garen, Einwickeln, Ruhen und Aufschneiden mitplanen. Vorheizen, Ausschalten, Servieren und Uhrzeiten weglassen, das ergänzt die Software. Nichts nachrechnen.`;
+const rezept = (plan: string) => `Der Zeitplan steht fest (Gericht | Ort | Temperatur | Dauer in Minuten | Schritt):
+${plan}
 
-Regeln für den Zeitplan:
-- Eine Zeile je Schritt, genau in diesem Format: MINUTEN | ORT | SOLL | TEXT
-- MINUTEN = ganze Zahl, wie viele Minuten VOR dem Servieren der Schritt beginnt. Servieren ist 0. Keine Uhrzeiten schreiben.
-- ORT = 1 für Kammer 1, 2 für Kammer 2, sonst der Name des Ortes (Küche, Backofen, Kühlbox, Tisch).
-- SOLL = Temperatur der Kammer in °C als Zahl oder Bereich (z. B. 120 oder 110-120), „aus“, wenn die Kammer ausgeht, sonst „-“.
-- TEXT = kurze Anweisung mit höchstens 100 Zeichen, wo wichtig mit Kerntemperatur.
-- Plane Vorheizen, Garen, Einwickeln, Ruhezeit, Aufschneiden und einen Zeitpuffer ein. Schalte benutzte Kammern am Ende aus.
-- Arbeiten vom Vortag gehören in die Zubereitung, wenn sie mehr als 20 Stunden vor dem ersten Garschritt liegen.
-Beachte sichere Kerntemperaturen (Geflügel mindestens 74 °C, Hackfleisch mindestens 70 °C) und halte Warmes über 60 °C.`;
+Schreibe dazu nur das Rezept, passend zu diesem Zeitplan. Höchstens 18 Zutaten und 8 kurze Absätze Zubereitung. Mengen müssen für die genannten Portionen reichen (Grillfleisch etwa 250 g roh je Person, Fleisch mit Knochen mehr). Zeiten und Orte nicht anders angeben als im Zeitplan.`;
 
 export async function kiVorschlag(roh: Partial<KiAnfrage>): Promise<Glutwerk> {
 	const txt = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -56,22 +60,48 @@ export async function kiVorschlag(roh: Partial<KiAnfrage>): Promise<Glutwerk> {
 	if (!ki.da) throw new Error('Die KI in Home Assistant ist gerade nicht erreichbar. Bitte dort die Integration prüfen.');
 
 	const feld = (description: string, mehrzeilig = true) => ({ description, required: true, selector: { text: { multiline: mehrzeilig } } });
-	const r = (await ha.callServiceResponse('ai_task', 'generate_data', {
-		task_name: 'ViuCore Glutwerk',
-		instructions: anweisung(a),
-		entity_id: ki.id,
-		structure: {
+	// Home Assistant begrenzt die Länge einer Antwort (Claude ab Werk 3000 Token, Nachdenken zählt mit).
+	// Deshalb zwei kurze Anfragen – und bei einem Abbruch wegen der Länge genau ein kürzerer Versuch.
+	const frage = async (instructions: string, structure: Record<string, unknown>) => {
+		const los = async (zusatz = '') => {
+			const r = (await ha.callServiceResponse('ai_task', 'generate_data', { task_name: 'ViuCore Glutwerk', instructions: instructions + zusatz, entity_id: ki.id, structure }, undefined, 90_000)) as { data?: unknown } | undefined;
+			return (r?.data && typeof r.data === 'object' ? r.data : {}) as Record<string, unknown>;
+		};
+		const zuLang = (e: unknown) => /token limit|max_tokens|max tokens/i.test((e as Error)?.message ?? '');
+		try {
+			return await los();
+		} catch (e) {
+			if (!zuLang(e)) throw e;
+		}
+		try {
+			return await los('\n\nWichtig: Antworte so kurz wie möglich, ohne lange zu überlegen. Höchstens halb so viele Einträge wie oben erlaubt.');
+		} catch (e) {
+			throw zuLang(e) ? new Error('Die Antwort der KI war zu lang. Bitte in Home Assistant bei der KI-Aufgabe die maximale Zahl der Antwort-Token erhöhen (z. B. 8000).') : e;
+		}
+	};
+	const zeilen = (v: unknown) => (Array.isArray(v) ? v.join('\n') : String(v ?? ''));
+	const holePlan = (zusatz = '') =>
+		frage(`${rahmen(a)}\n\n${zeitplan}${zusatz}`, {
 			name: feld('Kurzer Name des Plans, höchstens 5 Wörter', false),
 			portionen: feld('Portionen, z. B. 10 Personen', false),
+			schritte: feld('Schritte: je Zeile GERICHT | ORT | SOLL | DAUER | TEXT')
+		});
+	let plan = await holePlan();
+	let schritte = leseKiSchritte(zeilen(plan.schritte));
+	if (schritte.length < 3) {
+		// Die KI hält sich gelegentlich nicht an das Format: einmal nachfragen
+		plan = await holePlan('\n\nWichtig: Jede Zeile braucht genau fünf Teile, getrennt durch „|“. Jeder Schritt steht in einer eigenen Zeile.');
+		schritte = leseKiSchritte(zeilen(plan.schritte));
+	}
+	if (schritte.length < 3) throw new Error('Die KI hat keinen brauchbaren Zeitplan geliefert. Bitte noch einmal versuchen.');
+	const d = {
+		...plan,
+		...(await frage(`${rahmen(a)}\n\n${rezept(zeilen(plan.schritte).slice(0, 4000))}`, {
 			zutaten: feld('Einkaufsliste: eine Zutat je Zeile mit Menge, ohne Aufzählungszeichen'),
-			zubereitung: feld('Zubereitung: ein Absatz je Zeile, ohne Nummerierung'),
-			schritte: feld('Zeitplan: je Zeile MINUTEN | ORT | SOLL | TEXT')
-		}
-	}, undefined, 180_000)) as { data?: Record<string, unknown> } | undefined;
-	const d = r?.data;
-	const mehr = (v: unknown) => (Array.isArray(v) ? v.join('\n') : String(v ?? '')).split('\n').map((z) => z.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean).join('\n');
-	const schritte = d && typeof d === 'object' ? leseKiSchritte(Array.isArray(d.schritte) ? d.schritte.join('\n') : String(d.schritte ?? '')) : [];
-	if (!d || schritte.length < 3) throw new Error('Die KI hat keinen brauchbaren Zeitplan geliefert. Bitte noch einmal versuchen.');
+			zubereitung: feld('Zubereitung: ein Absatz je Zeile, ohne Nummerierung')
+		}))
+	} as Record<string, unknown>;
+	const mehr = (v: unknown) => zeilen(v).split('\n').map((z) => z.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean).join('\n');
 	return pruefe({
 		id: '', name: String(d.name ?? '') || a.wunsch, portionen: a.portionen || String(d.portionen ?? ''), kammerA: a.kammerA, kammerB: a.kammerB,
 		zutaten: mehr(d.zutaten), zubereitung: mehr(d.zubereitung), ...rueckwaerts(schritte, a.datum, a.zeit)

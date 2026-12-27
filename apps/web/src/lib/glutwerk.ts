@@ -177,21 +177,41 @@ export function aufZiel(schritte: Schritt[], datum: string, zeit: string): { dat
 	return { datum: alsDatum(abs[0] + versatz), schritte: schritte.map((s, i) => ({ ...s, zeit: alsZeit(abs[i] + versatz) })) };
 }
 
-/** Antwortzeilen der KI lesen: „Minuten vor dem Servieren | Ort | Soll | Text“ */
+/**
+ * Antwort der KI lesen: je Zeile „GERICHT | ORT | SOLL | DAUER | TEXT“, je Gericht in zeitlicher Reihenfolge bis zum Servieren.
+ * Die KI rechnet nicht selbst: Minuten vor dem Servieren, Vorheizen und Ausschalten der Kammern ergeben sich hier.
+ */
 export function leseKiSchritte(roh: string): (Omit<Schritt, 'zeit'> & { vor: number })[] {
-	const out: (Omit<Schritt, 'zeit'> & { vor: number })[] = [];
+	type Zeile = Omit<Schritt, 'zeit'> & { vor: number; dauer: number };
+	const gerichte = new Map<string, Zeile[]>();
 	for (const z of roh.split('\n')) {
 		const t = z.split('|').map((x) => x.trim());
-		const vor = Number(t[0]?.replace(/^[^\d]*/, '').match(/^\d+/)?.[0]);
-		if (t.length < 4 || !t[0] || !Number.isFinite(vor)) continue;
-		const text = t.slice(3).join(' ').slice(0, 160);
-		if (!text) continue;
+		const dauer = Number(t[3]?.match(/\d+/)?.[0]);
+		const text = t.slice(4).join(' ').slice(0, 160);
+		if (t.length < 5 || !text || !Number.isFinite(dauer) || dauer > 2880) continue;
+		const gericht = t[0].replace(/^[-*•\s]+/, '');
 		const ort: Ort = /^(kammer\s*)?1$/i.test(t[1]) ? 'a' : /^(kammer\s*)?2$/i.test(t[1]) ? 'b' : '';
 		const soll = t[2].toLowerCase().replace(/°\s*c?|\s/g, '').replace('–', '-');
-		out.push({ vor, ort, wo: ort ? '' : t[1].replace(/^-$/, '').slice(0, 40), soll: ort && parseSoll(soll) !== undefined ? soll : '', text });
+		const wert = ort ? parseSoll(soll) : undefined;
+		const zeile: Zeile = { vor: 0, dauer, ort, wo: ort ? '' : t[1].replace(/^-$/, '').slice(0, 40), soll: wert ? soll : '', text };
+		gerichte.set(gericht.toLowerCase(), [...(gerichte.get(gericht.toLowerCase()) ?? []), zeile]);
+		if (gericht && gericht !== '-') zeile.text = text.toLowerCase().includes(gericht.toLowerCase()) ? text : `${gericht}: ${text}`.slice(0, 160);
+	}
+	for (const kette of gerichte.values()) {
+		let vor = 0;
+		for (const s of [...kette].reverse()) s.vor = vor += s.dauer;
+	}
+	const alle = [...gerichte.values()].flat();
+	const out: (Omit<Schritt, 'zeit'> & { vor: number })[] = alle.map(({ dauer: _, ...s }) => s);
+	for (const ort of ['a', 'b'] as const) {
+		const hier = alle.filter((s) => s.ort === ort).sort((x, y) => y.vor - x.vor);
+		const erster = hier.find((s) => s.soll);
+		if (!erster) continue;
+		out.push({ vor: hier[0].vor + 25, ort, wo: '', soll: erster.soll, text: 'Vorheizen' });
+		out.push({ vor: Math.min(...hier.map((s) => s.vor - s.dauer)), ort, wo: '', soll: 'aus', text: 'Kammer ausschalten' });
 	}
 	out.sort((a, b) => b.vor - a.vor);
-	if (out.length && out[out.length - 1].vor !== 0) out.push({ vor: 0, ort: '', wo: 'Tisch', soll: '', text: 'Servieren' });
+	if (out.length) out.push({ vor: 0, ort: '', wo: 'Tisch', soll: '', text: 'Servieren' });
 	// Lücken ab 24 Stunden lassen sich nicht als Uhrzeit-Folge darstellen: alles davor weglassen
 	for (let i = out.length - 1; i > 0; i--) if (out[i - 1].vor - out[i].vor >= TAG_MIN) return out.slice(i);
 	return out.slice(-60);
