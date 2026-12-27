@@ -82,7 +82,8 @@
 		get pages() {
 			return pageTitles;
 		},
-		go
+		go,
+		fenster: (slug) => (data.mode === 'active' ? data.pages[slug]?.layout : undefined)
 	});
 	let barMenu = $derived<Menu | null>(
 		data.mode === 'active' && data.config.menu && data.config.menu !== 'aus' ? (data.menus[data.config.menu] ?? null) : null

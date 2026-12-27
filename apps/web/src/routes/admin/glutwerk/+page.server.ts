@@ -3,9 +3,10 @@ import type { Actions, PageServerLoad } from './$types';
 import { geraeteMitWidget } from '#lib/server/devices.ts';
 import { getEinkauf, einkaufAnhaengen } from '#lib/server/einkauf.ts';
 import { getGlutKi, glutKiAufgaben, kiVorschlag } from '#lib/server/glutwerkki.ts';
-import { aktiviere, ausVorlage, deletePlan, getSpeicher, holePlan, kopiere, savePlan } from '#lib/server/glutwerk.ts';
+import { getWarnung, handyListe, saveWarnung, testMeldung } from '#lib/server/glutwarnung.ts';
+import { aktiviere, ausVorlage, beendeTest, deletePlan, getSpeicher, getTest, holePlan, kopiere, savePlan, starteTest } from '#lib/server/glutwerk.ts';
 
-export const load: PageServerLoad = async () => ({ ...getSpeicher(), sichtbar: geraeteMitWidget((t) => t.startsWith('glut')), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
+export const load: PageServerLoad = async () => ({ ...getSpeicher(), test: getTest(), warnung: getWarnung(), handys: await handyListe(), sichtbar: geraeteMitWidget((t) => t.startsWith('glut')), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
 
 const tu = (fn: (d: unknown) => { ok: string; id?: string }) => async ({ request }: { request: Request }) => {
 	try {
@@ -31,6 +32,20 @@ export const actions: Actions = {
 	ki: async ({ request }) => {
 		try {
 			return { vorschlag: await kiVorschlag(JSON.parse(String((await request.formData()).get('json')))), ok: 'Vorschlag ist da. Bitte prüfen und dann speichern.' };
+		} catch (e) {
+			return fail(400, { error: (e as Error).message });
+		}
+	},
+	test: tu((id) => {
+		if (id) starteTest(String(id));
+		else beendeTest();
+		return { ok: id ? 'Testlauf gestartet. Nach spätestens zehn Sekunden läuft er in den Glutwerk-Widgets.' : 'Testlauf beendet.' };
+	}),
+	warnung: tu((d) => (saveWarnung(d as object), { ok: 'Temperaturwarnungen gespeichert.' })),
+	warntest: async ({ request }) => {
+		try {
+			await testMeldung(JSON.parse(String((await request.formData()).get('json'))));
+			return { ok: 'Testnachricht gesendet.' };
 		} catch (e) {
 			return fail(400, { error: (e as Error).message });
 		}

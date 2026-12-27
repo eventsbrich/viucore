@@ -17,7 +17,7 @@
 	// svelte-ignore state_referenced_locally
 	const live = new Live(data.states, data.ids);
 	provideLive(live);
-	const titles = $derived(Object.fromEntries(data.pages.map((p) => [p.slug, p.title])));
+	const titles = $derived({ ...data.fensterTitel, ...Object.fromEntries(data.pages.map((p) => [p.slug, p.title])) } as Record<string, string>);
 	provideNav({
 		get current() {
 			return data.page.slug;
@@ -28,7 +28,8 @@
 		get pages() {
 			return titles;
 		},
-		go: (slug) => goto(`/p/${slug}`)
+		go: (slug) => goto(`/p/${slug}`),
+		fenster: (slug) => data.fenster[slug]
 	});
 	// Seitenwechsel innerhalb der Ansicht: neue Entitäten beobachten
 	$effect(() => {

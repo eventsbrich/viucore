@@ -1,7 +1,7 @@
 // Speicher für Grill-Zeitpläne samt Rezept. Einer ist aktiv und erscheint in den Glutwerk-Widgets.
 import { randomUUID } from 'node:crypto';
 import { getSetting, setSetting } from './db';
-import { LEER, VORLAGE, pruefe, type Glutwerk } from '../glutwerk';
+import { LEER, VORLAGE, mitZeit, pruefe, type Glutwerk } from '../glutwerk';
 
 const KEY = 'glutwerk';
 interface Speicher {
@@ -51,3 +51,27 @@ export const kopiere = (id: string, zusatz: string) => {
 	return savePlan({ ...p, id: '', datum: '', name: `${p.name.slice(0, 50)} ${zusatz}` });
 };
 export const ausVorlage = () => savePlan(VORLAGE);
+
+// ---------- Testlauf: ganzer Plan im Zeitraffer mit erfundenen Temperaturen ----------
+// Nur im Speicher und nur Anzeige: weder Home Assistant noch der gespeicherte Plan werden verändert, ein Neustart beendet ihn.
+export const TEST_DAUER = 5 * 60_000;
+let test: { id: string; seit: number } | null = null;
+export function getTest(): { id: string; vergangen: number; dauer: number } | null {
+	const vergangen = test ? Date.now() - test.seit : 0;
+	if (!test || vergangen >= TEST_DAUER || !getSpeicher().plaene.some((p) => p.id === test!.id)) test = null;
+	return test && { id: test.id, vergangen, dauer: TEST_DAUER };
+}
+export function starteTest(id: string) {
+	if (holePlan(id).schritte.length < 2) throw new Error('Für einen Testlauf braucht der Plan mindestens zwei Schritte.');
+	const echt = mitZeit(getGlutwerk());
+	if (echt.length && Date.now() >= echt[0].t && Date.now() <= echt.at(-1)!.t) throw new Error('Der aktive Plan läuft gerade wirklich. Ein Testlauf würde die echten Werte verdecken.');
+	test = { id, seit: Date.now() };
+}
+export const beendeTest = () => void (test = null);
+/** Was die Widgets zeigen: der aktive Plan – oder während eines Testlaufs der Testplan */
+export function glutAnzeige() {
+	const t = getTest();
+	if (!t) return getGlutwerk();
+	const p = holePlan(t.id);
+	return { ...p, datum: p.datum || new Date().toLocaleDateString('sv'), test: { vergangen: t.vergangen, dauer: t.dauer } };
+}

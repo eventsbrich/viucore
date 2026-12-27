@@ -7,6 +7,7 @@
 	let { entity = '', name = '', steps = '', color = 'tuerkis' }: { entity?: string; name?: string; steps?: string; color?: string } = $props();
 	const live = useLive();
 	let st = $derived(live.get(entity));
+	let weg = $derived(!!entity && (!st || st.state === 'unavailable'));
 	let label = $derived(name || nameOf(st, tr('Lüfter')));
 	let c = $derived(ACCENTS[color] ?? ACCENTS.tuerkis);
 	let n = $derived.by(() => {
@@ -31,13 +32,14 @@
 		<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={level ? '#0B0E13' : 'var(--wd-icon)'} stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="spin shrink-0" style="animation-duration:{speed || 0}s;animation-play-state:{level ? 'running' : 'paused'}"><path d="M10.83 13.06c-1.82.94-4.27 2.38-6.02 1.17-1.82-1.26-.62-4.45 1.89-4.94 2.06-.4 3.54.82 4.13 3.77zM13.17 10.94c1.82-.94 4.27-2.38 6.02-1.17 1.82 1.26.62 4.45-1.89 4.94-2.06.4-3.54-.82-4.13-3.77zM10.94 10.83c-.94-1.82-2.38-4.27-1.17-6.02 1.26-1.82 4.45-.62 4.94 1.89.4 2.06-.82 3.54-3.77 4.13zM13.06 13.17c.94 1.82 2.38 4.27 1.17 6.02-1.26 1.82-4.45.62-4.94-1.89-.4-2.06.82-3.54 3.77-4.13z" /></svg>
 		</span>
 		<span class="wd-label truncate text-[17px]">{label}</span>
-		<span class="wd-ink ml-auto text-[15px] font-semibold" style="color:{level ? c : 'rgba(var(--wd-rgb), .7)'}">{level ? tr('Stufe {level}', { level }) : tr('Aus')}</span>
+		<span class="wd-ink ml-auto text-[15px] font-semibold" style="color:{level ? c : 'rgba(var(--wd-rgb), .7)'}">{weg ? tr('Nicht verfügbar') : level ? tr('Stufe {level}', { level }) : tr('Aus')}</span>
 	</div>
-	<div class="wd-well flex items-end gap-1.5 rounded-2xl p-1.5" role="group" aria-label={tr('Stufen {label}', { label: label })}>
-		<button onclick={() => set(0)} aria-pressed={level === 0} class="wd-btn h-12 flex-[1.4] !rounded-xl text-[15px] font-semibold" style={level === 0 ? '' : 'opacity:.75'}>{tr('Aus')}</button>
+	<div class="wd-well flex items-end gap-1.5 rounded-2xl p-1.5 {weg ? 'opacity-45' : ''}" role="group" aria-label={tr('Stufen {label}', { label: label })}>
+		<button onclick={() => set(0)} disabled={weg} aria-pressed={!weg && level === 0} class="wd-btn h-12 flex-[1.4] !rounded-xl text-[15px] font-semibold" style={level === 0 ? '' : 'opacity:.75'}>{tr('Aus')}</button>
 		{#each Array.from({ length: n }, (_, i) => i + 1) as l (l)}
 			<button
 				onclick={() => set(l)}
+				disabled={weg}
 				aria-pressed={level === l}
 				aria-label={tr('Stufe {l}', { l: l })}
 				class="wd-btn relative h-12 flex-1 !rounded-xl text-[15px] font-semibold"

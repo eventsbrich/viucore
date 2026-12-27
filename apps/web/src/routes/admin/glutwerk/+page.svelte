@@ -4,6 +4,7 @@
 	import { applyAction, deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import type { PageProps } from './$types';
+	import EntityPicker from '#lib/editor/EntityPicker.svelte';
 	import Head from '#lib/admin/Head.svelte';
 	import { PANEL, BTN, BTN_PRIMARY, BTN_DANGER, FIELD, SELECT, HINT } from '#lib/admin/ui.ts';
 	import { LEER, aufZiel, mitZeit, zielOk, type Glutwerk, type Schritt } from '#lib/glutwerk.ts';
@@ -16,9 +17,20 @@
 	let ziel = $state({ datum: '', zeit: '18:00' });
 	// svelte-ignore state_referenced_locally
 	let frage = $state({ ...data.ki, wunsch: '', portionen: '', datum: '', zeit: '18:00' });
+	// svelte-ignore state_referenced_locally
+	let warn = $state(structuredClone(data.warnung));
+	let warnOffen = $state(false);
+	let handys = $derived([...data.handys, ...warn.handys.filter((h) => !data.handys.some((x) => x.id === h)).map((id) => ({ id, name: id.slice(11).replaceAll('_', ' ') }))]);
 	let kiOffen = $state(false);
 	let kiLaeuft = $state(false);
 	let kiDa = $derived(data.kiAufgaben.some((k) => k.da));
+
+	// nach dem Ende des Testlaufs den Knopf wieder freigeben
+	$effect(() => {
+		if (!data.test) return;
+		const t = setTimeout(invalidateAll, data.test.dauer - data.test.vergangen + 500);
+		return () => clearTimeout(t);
+	});
 
 	async function kiFragen() {
 		kiLaeuft = true;
@@ -79,6 +91,7 @@
 <Head title={tr('Glutwerk')} desc="Speicher für lange Grilltage: jeder Plan mit Rezept, Uhrzeiten und Solltemperaturen für zwei Kammern. Der aktive Plan erscheint in den Glutwerk-Widgets.">
 	{#snippet actions()}
 		<button class={BTN_PRIMARY} aria-expanded={kiOffen} onclick={() => (kiOffen = !kiOffen)}>{tr('KI-Vorschlag')}</button>
+		<button class={BTN} aria-expanded={warnOffen} onclick={() => (warnOffen = !warnOffen)}>{tr('Warnungen aufs Handy')}{data.warnung.an ? ' · ' + tr('an') : ''}</button>
 		<button class={BTN} disabled={busy} onclick={() => mitPlan('vorlage', '')}>{tr('Vorlage: Brisket, Pulled Pork und Ribs')}</button>
 		<button class={BTN} onclick={() => open(LEER)}>{tr('Neuer Plan')}</button>
 	{/snippet}
@@ -110,6 +123,47 @@
 	</form>
 {/if}
 
+{#if warnOffen}
+	<form class="{PANEL} mb-6 grid gap-5 p-5 sm:p-6 lg:grid-cols-2" onsubmit={(e) => (e.preventDefault(), post('warnung', warn))}>
+		<div class="lg:col-span-2">
+			<h2 class="text-lg font-semibold">{tr('Temperaturwarnungen aufs Handy')}</h2>
+			<p class={HINT}>{tr('Kommt als Push über die Home-Assistant-App, auch unterwegs. Kammern werden nur überwacht, solange der aktive Plan einen Sollwert vorgibt. Nach jedem neuen Sollwert bleiben 30 Minuten zum Aufheizen.')}</p>
+		</div>
+		<fieldset class="grid content-start gap-2 text-sm lg:col-span-2">
+			<legend class="mb-1 font-medium">{tr('Handys')}</legend>
+			<div class="flex flex-wrap gap-x-6 gap-y-2">
+				{#each handys as h (h.id)}<label class="flex min-h-11 items-center gap-2"><input type="checkbox" value={h.id} bind:group={warn.handys} />{h.name}</label>
+				{:else}<p class={HINT}>{tr('Kein Handy gefunden. Bitte die Home-Assistant-App auf dem Handy anmelden und Benachrichtigungen erlauben.')}</p>{/each}
+			</div>
+		</fieldset>
+		{#each [['kammerA', 'Temperatur Kammer 1'], ['kammerB', 'Temperatur Kammer 2']] as const as [k, label] (k)}
+			<div class="grid content-start gap-1 text-sm">{tr(label)}
+				<EntityPicker value={warn[k]} domains={['sensor', 'input_number', 'number']} onpick={(id) => (warn[k] = id)} />
+				{#if warn[k]}<div><button type="button" class={BTN} onclick={() => (warn[k] = '')}>{tr('Nicht überwachen')}</button></div>{/if}
+			</div>
+		{/each}
+		<label class="grid gap-1 text-sm">{tr('Warnen ab Abweichung (°C)')}<input type="number" min="3" max="80" class="{FIELD} w-full min-w-0" bind:value={warn.grad} required /></label>
+		<label class="grid gap-1 text-sm">{tr('Wenn sie so lange besteht (Minuten)')}<input type="number" min="1" max="60" class="{FIELD} w-full min-w-0" bind:value={warn.minuten} required /></label>
+		<div class="grid gap-3 lg:col-span-2">
+			<h3 class="text-sm font-medium">{tr('Kerntemperatur erreicht')}</h3>
+			{#each warn.kern as k, i (k)}
+				<div class="grid gap-2 border-t border-[var(--vc-line)] pt-3 lg:grid-cols-[minmax(0,1fr)_14rem_8rem_auto] lg:items-end">
+					<div class="grid gap-1 text-sm">{tr('Fühler')}<EntityPicker value={k.entity} domains={['sensor', 'input_number', 'number']} onpick={(id) => (k.entity = id)} /></div>
+					<label class="grid gap-1 text-sm">{tr('Name')}<input class="{FIELD} w-full min-w-0" bind:value={k.name} maxlength="40" placeholder={tr('z. B. Brisket')} /></label>
+					<label class="grid gap-1 text-sm">{tr('Ziel (°C)')}<input type="number" min="40" max="110" class="{FIELD} w-full min-w-0" bind:value={k.ziel} required /></label>
+					<button type="button" class={BTN_DANGER} onclick={() => warn.kern.splice(i, 1)}>{tr('Löschen')}</button>
+				</div>
+			{/each}
+			{#if warn.kern.length < 4}<div><button type="button" class={BTN} onclick={() => warn.kern.push({ entity: '', name: '', ziel: 74 })}>{tr('Kernfühler hinzufügen')}</button></div>{/if}
+		</div>
+		<label class="flex min-h-11 items-center gap-2 text-sm font-medium lg:col-span-2"><input type="checkbox" bind:checked={warn.an} />{tr('Warnungen eingeschaltet')}</label>
+		<div class="flex flex-wrap items-center gap-2 lg:col-span-2">
+			<button class={BTN_PRIMARY} disabled={busy}>{tr('Speichern')}</button>
+			<button type="button" class={BTN} disabled={busy || !warn.handys.length} onclick={() => post('warntest', warn.handys)}>{tr('Testnachricht senden')}</button>
+		</div>
+	</form>
+{/if}
+
 <section class="mb-6 grid gap-3" aria-label={tr('Gespeicherte Pläne')}>
 	{#each sortiert as p (p.id)}
 		<article class="{PANEL} flex flex-wrap items-center gap-4 p-4 sm:p-5">
@@ -123,6 +177,7 @@
 				{:else}
 					<button class={BTN} disabled={busy} onclick={() => post('aktiv', p.id)}>{tr('Aktivieren')}</button>
 				{/if}
+				<button class={BTN} disabled={busy} onclick={() => post('test', data.test?.id === p.id ? '' : p.id)}>{data.test?.id === p.id ? tr('Testlauf beenden') : tr('Testlauf')}</button>
 				<button class={BTN} onclick={() => open(p)}>{tr('Bearbeiten')}</button>
 				{#if p.zutaten}<button class={BTN} disabled={busy} onclick={() => post('einkauf', p.id)}>{tr('Auf den Einkaufszettel')}</button>{/if}
 				<button class={BTN} disabled={busy} onclick={() => mitPlan('kopie', p.id)}>{tr('Kopieren')}</button>
@@ -132,6 +187,7 @@
 	{:else}
 		<p class="{PANEL} p-6 text-white/80">{tr('Noch kein Plan gespeichert. Starte mit der Vorlage oder einem neuen Plan.')}</p>
 	{/each}
+	{#if data.test}<p class="rounded-2xl bg-glow/15 px-4 py-3 text-sm">{tr('Testlauf: Die Glutwerk-Widgets spielen den ganzen Plan in {n} Minuten mit erfundenen Temperaturen ab. Es wird nichts geschaltet, danach erscheinen wieder die echten Werte.', { n: data.test.dauer / 60_000 })}</p>{/if}
 	{#if data.aktiv}
 		{#if data.sichtbar.length}<p class={HINT}>{tr('Der aktive Plan ist zu sehen auf: {geraete}', { geraete: data.sichtbar.join(', ') })}</p>
 		{:else}<p class="rounded-2xl bg-amber-300/15 px-4 py-3 text-sm">{tr('Der aktive Plan ist noch auf keinem Gerät zu sehen. Lege unter „Seiten“ ein Glutwerk-Widget auf eine Seite, die ein Gerät anzeigt.')}</p>{/if}

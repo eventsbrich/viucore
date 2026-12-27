@@ -728,6 +728,15 @@
 											</select>
 											<span class="text-xs text-muted">{tr('Webhooks legst du unter Verwaltung → Automationen an.')}</span>
 										</label>
+									{:else if f.kind === 'seite'}
+										<label class="flex flex-col gap-1.5">
+											<span class="text-sm font-medium">{tr(f.label ?? '')}</span>
+											<select class="{fieldCls} bg-[#1a1930]" value={String(selected.props[f.key] ?? '')} onchange={(e) => change(() => (selected!.props[f.key] = e.currentTarget.value))}>
+												<option value="">{tr('– Seite wählen –')}</option>
+												{#each Object.entries(data.pageTitles).filter(([s]) => s !== data.page.slug) as [s, name] (s)}<option value={s}>{name}</option>{/each}
+											</select>
+											<span class="text-xs text-muted">{tr('Geräte mit diesem Knopf dürfen die gewählte Seite automatisch anzeigen und bedienen.')}</span>
+										</label>
 									{:else if f.kind === 'menu'}
 										<label class="flex flex-col gap-1.5">
 											<span class="text-sm font-medium">{tr(f.label ?? '')}</span>

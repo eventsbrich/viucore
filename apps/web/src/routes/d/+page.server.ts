@@ -7,7 +7,7 @@ import {
 	createPendingDevice,
 	KopplungVoll,
 	deviceEntities,
-	devicePages,
+	devicePages, wechselSeiten,
 	mainPage,
 	touchDevice,
 	DEVICE_COOKIE,
@@ -69,7 +69,7 @@ export const load: PageServerLoad = async ({ locals, cookies, request, getClient
 		main,
 		saver,
 		// Seiten zum Umschalten (ohne Bildschirmschoner)
-		nav: slugs.filter((s) => s !== saver || s === main).map((s) => ({ slug: s, title: pages[s].title })),
+		nav: wechselSeiten(d).filter((s) => s !== saver || s === main).map((s) => ({ slug: s, title: pages[s].title })),
 		pages,
 		menus: menusById(),
 		ids,

@@ -13,6 +13,8 @@
 	import { page } from '$app/state';
 	import WidgetDetail from '#lib/widgets/WidgetDetail.svelte';
 	import type { Detail } from '#lib/widgets/detail.ts';
+	import SeitenFenster from '#lib/SeitenFenster.svelte';
+	import { provideFenster, useNav } from '#lib/menu.ts';
 
 	// interactive=false: Geräte-Rolle „nur anzeigen“ – Widgets reagieren nicht auf Berührung
 	// inset: Platz für eine dauerhaft sichtbare Menüleiste (px je Seite)
@@ -56,6 +58,17 @@
 		if ('reihen' in d && !d.reihen.length) return;
 		detail = { d, rect: (e.currentTarget as HTMLElement).getBoundingClientRect() };
 	}
+	// Fenster-Knöpfe: andere Seite über dieser zeigen
+	const nav = useNav();
+	let fenster = $state<{ slug: string; rect: DOMRect } | null>(null);
+	let fensterLayout = $derived(fenster ? nav?.fenster?.(fenster.slug) : undefined);
+	provideFenster((slug, rect) => {
+		if (interactive && nav?.fenster?.(slug)) fenster = { slug, rect };
+	});
+	$effect(() => {
+		void nav?.current;
+		fenster = null; // Seitenwechsel schließt das Fenster
+	});
 	let skyCond = $derived(bg.type === 'sky' && bg.weather ? live.get(bg.weather)?.state : undefined);
 </script>
 
@@ -118,5 +131,11 @@
 {#if detail}
 	<div class={pageLight ? 'wd-hell' : ''}>
 		<WidgetDetail detail={detail.d} quelle={detail.rect} light={pageLight} onclose={() => (detail = null)} />
+	</div>
+{/if}
+
+{#if fenster && fensterLayout}
+	<div class={pageLight ? 'wd-hell' : ''}>
+		{#key fenster.slug}<SeitenFenster titel={nav?.pages[fenster.slug] ?? ''} layout={fensterLayout} quelle={fenster.rect} light={pageLight} onclose={() => (fenster = null)} />{/key}
 	</div>
 {/if}

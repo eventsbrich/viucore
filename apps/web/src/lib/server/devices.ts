@@ -6,6 +6,7 @@ import { listenIds } from './listen';
 import { db, getPage, listPages } from './db';
 import { log } from './log';
 import { layoutMenus, menuPages, menusById } from './menus';
+import { layoutFenster } from '#lib/menu.ts';
 import { layoutEntities, type PageLayout } from '#lib/types.ts';
 
 // Eigener Name je Installation (Browser trennen Cookies nicht nach Port) – siehe cookienamen.ts
@@ -222,6 +223,21 @@ export function mainPage(d: Device): string {
 
 /** Alle Seiten, die das Gerät zeigen darf (Hauptseite zuerst) */
 export function devicePages(d: Device): string[] {
+	const alle = wechselSeiten(d);
+	return [...new Set([...alle, ...fensterSeiten(alle)])];
+}
+/** Seiten, die Fenster-Knöpfe auf diesen Seiten öffnen – auch wenn im Fenster wieder ein Knopf liegt */
+export function fensterSeiten(slugs: string[]): string[] {
+	const out = new Set<string>();
+	const offen = [...slugs];
+	for (let s = offen.pop(); s; s = offen.pop()) {
+		const row = getPage(s);
+		if (row) for (const f of layoutFenster(JSON.parse(row.layout) as PageLayout)) if (!out.has(f) && getPage(f)) (out.add(f), offen.push(f));
+	}
+	return [...out];
+}
+/** Seiten, zwischen denen man wechseln kann (ohne reine Fenster-Seiten) */
+export function wechselSeiten(d: Device): string[] {
 	const base = [mainPage(d), ...d.config.pages, d.config.saver].filter(Boolean);
 	// Seiten aus der Menüleiste und aus Menü-Widgets auf diesen Seiten gehören automatisch dazu
 	const menus = new Set<string>(d.config.menu && d.config.menu !== 'aus' ? [d.config.menu] : []);

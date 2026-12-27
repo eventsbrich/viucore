@@ -15,7 +15,8 @@
 	let ort = $derived<'a' | 'b'>(kammer === 'b' ? 'b' : 'a');
 	let name = $derived(ort === 'b' ? glut.plan.kammerB : glut.plan.kammerA);
 	let c = $derived(ACCENTS[color] ?? ACCENTS.orange);
-	let ist = $derived(num(live.get(entity)));
+	let probe = $derived(glut.testVerlauf(ort));
+	let ist = $derived(probe ? (probe.at(-1)?.v ?? null) : num(live.get(entity)));
 	let liste = $derived(mitZeit(glut.plan));
 	let alle = $derived(abschnitte(liste, ort));
 	let soll = $derived(sollBei(alle, glut.jetzt));
@@ -43,7 +44,7 @@
 
 <div class="flex h-full w-full flex-col items-center justify-between overflow-hidden px-4 py-3 {CARD}">
 	<div class="flex w-full items-center justify-between gap-2">
-		<span class="wd-label truncate text-[15px]">{name}</span>
+		<span class="wd-label truncate text-[15px]">{#if glut.test}<span class="mr-2 rounded-full px-2 py-0.5 text-[12px] font-semibold" style="background:#ffb878;color:#1d1a33">{tr('Testlauf')}</span>{/if}{name}</span>
 		<span class="wd-sub shrink-0 text-[14px]">{tr('Soll')} <b class="text-[16px]" style="color:var(--wd-fg)">{soll ? sollText(soll) : '–'}</b></span>
 	</div>
 	<svg role="img" aria-label="{name}: {tr('Ist')} {fmtNum(ist, 0)} °C, {tr('Soll')} {soll ? sollText(soll) : '–'}" viewBox="0 0 200 116" class="min-h-0 w-full max-w-[260px] flex-1">

@@ -93,6 +93,84 @@ export function abschnitte(liste: SchrittZeit[], ort: 'a' | 'b'): Abschnitt[] {
 }
 export const sollBei = (a: Abschnitt[], t: number) => a.find((x) => t >= x.von && t < x.bis);
 
+/** Erfundener Temperaturverlauf für den Testlauf: heizt auf, schwankt leicht, bricht beim Öffnen des Deckels ein */
+export function simuliere(liste: SchrittZeit[], ort: 'a' | 'b'): { t: number; v: number }[] {
+	const a = abschnitte(liste, ort);
+	if (!a.length) return [];
+	const t0 = liste[0].t, t1 = liste.at(-1)!.t;
+	const dt = Math.max(2 * 60_000, (t1 - t0) / 400);
+	const deckel = liste.filter((s) => s.ort === ort && s.t > a[0].von && s.soll !== 'aus').map((s) => s.t);
+	const out: { t: number; v: number }[] = [];
+	let v = 18;
+	for (let t = t0; t <= t1; t += dt) {
+		const s = sollBei(a, t);
+		const ziel = s ? (s.lo + s.hi) / 2 : 18;
+		v += (ziel - v) * (1 - Math.exp(-dt / ((s ? 10 : 45) * 60_000)));
+		if (v > 60 && deckel.some((d) => d >= t && d < t + dt)) v -= 25;
+		out.push({ t, v: Math.round((v + (s ? 2 * Math.sin(t / 420_000) + 1.2 * Math.sin(t / 138_000) : 0)) * 10) / 10 });
+	}
+	return out;
+}
+
+// ---------- Temperaturwarnungen aufs Handy ----------
+export interface GlutWarnung {
+	an: boolean;
+	handys: string[]; // Dienste notify.mobile_app_… ohne „notify.“
+	kammerA: string; // Temperatur-Entität, '' = nicht überwachen
+	kammerB: string;
+	grad: number; // erlaubte Abweichung vom Sollwert
+	minuten: number; // so lange muss sie bestehen
+	kern: { entity: string; name: string; ziel: number }[];
+}
+export const WARN_LEER: GlutWarnung = { an: false, handys: [], kammerA: '', kammerB: '', grad: 15, minuten: 5, kern: [] };
+/** Nach jedem neuen Sollwert darf die Kammer so lange aufheizen oder abkühlen, ohne dass gewarnt wird */
+export const AUFHEIZEN = 30 * 60_000;
+/** Gedächtnis der Überwachung: seit wann es abweicht und was schon gemeldet ist */
+export type WarnMerker = Record<string, { seit?: number; art?: string; gemeldet?: string }>;
+export interface WarnMeldung {
+	key: string; // gleiche Meldung ersetzt auf dem Handy die vorherige
+	titel: string;
+	text: string;
+}
+const grad = (v: number) => Math.round(v) + ' °C';
+/** Ein Prüfschritt: liefert neue Meldungen und merkt sich den Stand in `m` (jede Störung nur einmal, plus Entwarnung) */
+export function pruefeTemperaturen(p: Glutwerk, w: GlutWarnung, wert: (entity: string) => number | null, jetzt: number, m: WarnMerker): WarnMeldung[] {
+	const out: WarnMeldung[] = [];
+	const liste = mitZeit(p);
+	for (const ort of ['a', 'b'] as const) {
+		const entity = ort === 'a' ? w.kammerA : w.kammerB;
+		const name = ort === 'a' ? p.kammerA : p.kammerB;
+		const soll = entity ? sollBei(abschnitte(liste, ort), jetzt) : undefined;
+		if (!soll) {
+			delete m[ort];
+			continue;
+		}
+		const ist = wert(entity);
+		const ab = ist === null ? 0 : abweichung(ist, soll);
+		const art = ist === null ? 'weg' : ab < -w.grad ? 'kalt' : ab > w.grad ? 'heiss' : '';
+		const e = (m[ort] ??= {});
+		if (!art) {
+			if (e.gemeldet) out.push({ key: ort, titel: `${name}: wieder im Soll`, text: `${grad(ist!)}, Soll ${sollText(soll)}` });
+			m[ort] = {};
+			continue;
+		}
+		if (e.art !== art) Object.assign(e, { art, seit: jetzt });
+		if (e.gemeldet === art || jetzt - Math.max(e.seit!, soll.von + (art === 'weg' ? 0 : AUFHEIZEN)) < w.minuten * 60_000) continue;
+		e.gemeldet = art;
+		out.push(art === 'weg' ? { key: ort, titel: `${name}: kein Messwert`, text: `Der Fühler liefert nichts. Soll ${sollText(soll)}` } : { key: ort, titel: `${name} ist zu ${art === 'kalt' ? 'kalt' : 'heiß'}`, text: `${grad(ist!)}, Soll ${sollText(soll)}` });
+	}
+	for (const k of w.kern) {
+		const key = 'kern:' + k.entity;
+		const ist = wert(k.entity);
+		if (ist === null) continue;
+		if (ist >= k.ziel) {
+			if (m[key]?.gemeldet !== String(k.ziel)) out.push({ key, titel: `${k.name}: Kerntemperatur erreicht`, text: `${grad(ist)}, Ziel ${k.ziel} °C` });
+			m[key] = { gemeldet: String(k.ziel) };
+		} else if (ist < k.ziel - 10) delete m[key]; // Fühler wieder kalt: nächstes Stück Fleisch
+	}
+	return out;
+}
+
 /** Abweichung vom Sollbereich in Grad: 0 = im Bereich, negativ = zu kalt */
 export const abweichung = (ist: number, s: SollWert) => (ist < s.lo ? ist - s.lo : ist > s.hi ? ist - s.hi : 0);
 

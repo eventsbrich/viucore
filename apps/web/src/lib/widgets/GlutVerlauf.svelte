@@ -47,9 +47,10 @@
 	let felder = $derived(
 		(['a', 'b'] as const).map((ort, i) => {
 			const id = ort === 'a' ? kammerAEntity : kammerBEntity;
-			const jetztWert = num(live.get(id));
+			const probe = glut.testVerlauf(ort);
+			const jetztWert = probe ? (probe.at(-1)?.v ?? null) : num(live.get(id));
 			const imPlan = glut.jetzt >= t0 && glut.jetzt <= t1;
-			const punkte = (verlauf[id] ?? []).filter((p) => p.t >= t0 && p.t <= t1);
+			const punkte = (probe ?? verlauf[id] ?? []).filter((p) => p.t >= t0 && p.t <= t1);
 			if (imPlan && jetztWert != null) punkte.push({ t: glut.jetzt, v: jetztWert });
 			return { ort, id, name: ort === 'a' ? glut.plan.kammerA : glut.plan.kammerB, farbe: ACCENTS[ort === 'a' ? farbeA : farbeB] ?? ACCENTS.orange, soll: abschnitte(liste, ort), punkte, jetztWert, oben: KOPF + TITEL + i * (feldH + TITEL) };
 		})
@@ -93,7 +94,7 @@
 <div class="relative h-full w-full overflow-hidden {CARD}">
 	{#if liste.length > 1}
 		<div class="absolute top-3 right-5 left-5 flex items-center justify-between gap-4">
-			<span class="wd-label truncate text-[16px]">{schritt ? `${uhr(wahl!)} · ${schritt.text}` : glut.plan.name}</span>
+			<span class="wd-label truncate text-[16px]">{#if glut.test}<span class="mr-2 rounded-full px-2 py-0.5 text-[12px] font-semibold" style="background:#ffb878;color:#1d1a33">{tr('Testlauf')}</span>{/if}{schritt ? `${uhr(wahl!)} · ${schritt.text}` : glut.plan.name}</span>
 			<span class="wd-sub flex shrink-0 items-center gap-4 text-[13px]">
 				<span class="flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><path d="M0 3h22" stroke="currentColor" stroke-width="2.5" /></svg>{tr('Ist')}</span>
 				<span class="flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><path d="M0 3h22" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4" /></svg>{tr('Soll')}</span>

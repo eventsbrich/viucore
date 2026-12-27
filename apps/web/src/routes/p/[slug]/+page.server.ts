@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getPage, listPages } from '#lib/server/db.ts';
+import { fensterSeiten } from '#lib/server/devices.ts';
 import { ha } from '#lib/server/ha.ts';
 import { layoutEntities, type PageLayout } from '#lib/types.ts';
 import { menusById } from '#lib/server/menus.ts';
@@ -12,11 +13,14 @@ export const load: PageServerLoad = async ({ params }) => {
 	const row = getPage(params.slug);
 	if (!row) error(404, 'Seite nicht gefunden');
 	const layout = JSON.parse(row.layout) as PageLayout;
-	const ids = layoutEntities(layout, houseIds(), listenIds());
+	const fenster = Object.fromEntries(fensterSeiten([params.slug]).map((s) => [s, JSON.parse(getPage(s)!.layout) as PageLayout]));
+	const ids = [...new Set([layout, ...Object.values(fenster)].flatMap((l) => layoutEntities(l, houseIds(), listenIds())))];
 	return {
 		page: { slug: row.slug, title: row.title },
 		pages: seitenGleicherArt(geraetKlasse(layout.canvas)),
 		layout,
+		fenster,
+		fensterTitel: Object.fromEntries(Object.keys(fenster).map((s) => [s, getPage(s)!.title])),
 		menus: menusById(),
 		ids,
 		states: ha.pick(ids)

@@ -1,5 +1,6 @@
 // Menüs: eigene Navigation zwischen Seiten – als Leiste am Tablet oder als Widget auf einer Seite
 import { getContext, setContext } from 'svelte';
+import type { PageLayout } from './types.ts';
 
 export type MenuLook = 'pillen' | 'symbole' | 'kacheln' | 'dock' | 'segment' | 'neon' | 'kugeln' | 'tabs' | 'karten' | 'minimal';
 export type MenuDir = 'zeile' | 'spalte' | 'raster';
@@ -52,7 +53,18 @@ export interface NavContext {
 	readonly menus: Record<string, Menu>;
 	readonly pages: Record<string, string>; // erreichbare Seiten: Slug → Titel
 	go(slug: string): void;
+	/** Aufbau einer Seite, die als Fenster geöffnet werden darf */
+	fenster?(slug: string): PageLayout | undefined;
 }
 const KEY = Symbol('viucore-nav');
 export const provideNav = (ctx: NavContext) => setContext(KEY, ctx);
 export const useNav = () => getContext<NavContext | undefined>(KEY);
+
+/** Fenster-Knöpfe melden sich bei der Bühne (PageStage), die das Fenster über der Seite zeigt */
+type Oeffner = (slug: string, quelle: DOMRect) => void;
+const FENSTER = Symbol('viucore-fenster');
+export const provideFenster = (fn: Oeffner) => setContext(FENSTER, fn);
+export const useFenster = () => getContext<Oeffner | undefined>(FENSTER);
+
+/** Seiten, die Fenster-Knöpfe eines Layouts öffnen */
+export const layoutFenster = (l: PageLayout) => l.widgets.filter((w) => w.type === 'seitenfenster' && typeof w.props.seite === 'string' && w.props.seite).map((w) => String(w.props.seite));

@@ -9,6 +9,7 @@ import { pruefeWennFaellig } from './komponenten';
 import { httpsPflege } from './https';
 import { tickUhrwerk } from './uhrwerk';
 import { tickWecker } from './wecker';
+import { tickGlutwarnung } from './glutwarnung';
 import { startEreignisse } from './ereignisse';
 import { startGruppen } from './gruppen';
 import { startSzenen } from './szenen';
@@ -87,4 +88,6 @@ export function startBackgroundJobs() {
 	if (!IS_DEV) setInterval(() => safe(tickUhrwerk), 30_000);
 	// Familien-Wecker: Echo der Person klingeln lassen (nicht in der Test-Instanz – sonst doppelt)
 	if (!IS_DEV) setInterval(() => safe(tickWecker), 30_000);
+	// Glutwerk: Temperaturwarnungen aufs Handy
+	if (!IS_DEV) setInterval(() => safe(tickGlutwarnung), 30_000);
 }

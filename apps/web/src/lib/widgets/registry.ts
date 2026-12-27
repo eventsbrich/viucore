@@ -65,6 +65,7 @@ import GlutKammer from './GlutKammer.svelte';
 import GlutAblauf from './GlutAblauf.svelte';
 import GlutRezept from './GlutRezept.svelte';
 import Einkaufszettel from './Einkaufszettel.svelte';
+import Seitenfenster from './Seitenfenster.svelte';
 import { ACCENT_OPTIONS, ICON_OPTIONS, ICONS } from './util';
 import { reihen, type Detail } from './detail';
 import { LOOKS } from '#lib/menu.ts';
@@ -76,6 +77,7 @@ export type Field = { show?: (p: Record<string, unknown>) => boolean } & (
 	| { key: string; label: string; kind: 'text'; placeholder?: string; multiline?: boolean }
 	| { key: string; label: string; kind: 'select'; options: { value: string; label: string }[] }
 	| { key: string; label: string; kind: 'menu' }
+	| { key: string; label: string; kind: 'seite' }
 	| { key: string; label: string; kind: 'agent' }
 	| { key: string; label: string; kind: 'webhook' }
 	| { key: string; label: string; kind: 'photo' }
@@ -1079,6 +1081,17 @@ export const WIDGETS: Record<string, WidgetDef> = {
 			{ key: 'look', label: 'Darstellung', kind: 'select', options: [{ value: '', label: 'Wie im Menü' }, ...LOOKS] }
 		],
 		component: MenuWidget
+	},
+	seitenfenster: {
+		type: 'seitenfenster', group: 'Navigation', name: 'Fenster-Knopf', description: 'Öffnet eine andere Seite als Fenster über dieser, z. B. die Grill-Bedienung',
+		icon: 'M4 4h13v11H4zM8 19h13V8', size: { w: 300, h: 72 }, defaults: { seite: '', name: '', icon: 'zahnrad', color: 'orange' },
+		fields: [
+			{ key: 'seite', label: 'Seite im Fenster', kind: 'seite' },
+			{ key: 'name', label: 'Beschriftung', kind: 'text', placeholder: 'leer = Name der Seite' },
+			{ key: 'icon', label: 'Symbol', kind: 'select', options: [...ICON_OPTIONS, { value: 'zahnrad', label: 'Zahnrad' }] },
+			{ key: 'color', label: 'Farbe', kind: 'select', options: ACCENT_OPTIONS }
+		],
+		component: Seitenfenster
 	}
 };
 

@@ -28,7 +28,7 @@
 
 <div class="flex h-full w-full flex-col gap-2 overflow-hidden p-4 {CARD}">
 	<div class="flex items-baseline justify-between gap-3">
-		<span class="wd-label truncate text-[16px]">{glut.plan.name}</span>
+		<span class="wd-label truncate text-[16px]">{#if glut.test}<span class="mr-2 rounded-full px-2 py-0.5 text-[12px] font-semibold" style="background:#ffb878;color:#1d1a33">{tr('Testlauf')}</span>{/if}{glut.plan.name}</span>
 		<span class="wd-sub shrink-0 text-[14px]">{naechster ? tr('Nächster Schritt in {dauer}', { dauer: dauer(naechster.t - glut.jetzt) }) : liste.length ? tr('Fertig') : ''}</span>
 	</div>
 	{#if liste.length}
