@@ -193,6 +193,22 @@
 		{#if kammern.anzahl === 2}<label class="grid gap-1 text-sm">{tr('Name der Kammer 2')}<input class="{FIELD} w-full min-w-0" bind:value={kammern.kammerB} maxlength="30" required /></label>{/if}
 		<label class="grid gap-1 text-sm sm:col-start-1">{tr('Sollbereich (± °C)')}<input type="number" min="0" max={SPANNE_MAX} class="{FIELD} w-full min-w-0" bind:value={kammern.spanne} required /></label>
 		<p class="{HINT} sm:col-span-2">{tr('Aus 150 °C wird bei ± 10 der Bereich 140–160 °C. Eingetragene Bereiche wie 110-120 bleiben. 0 zeigt feste Werte.')}</p>
+		{#each kammern.anzahl === 1 ? KAMMER_A : KAMMER_AB as ort (ort)}
+			{@const feld = ort === 'a' ? 'sensorA' : 'sensorB'}
+			<div class="grid min-w-0 grid-cols-1 content-start gap-1 text-sm">{tr('Temperaturfühler {name}', { name: ort === 'a' ? kammern.kammerA : kammern.kammerB })}
+				<EntityPicker value={kammern[feld]} domains={['sensor', 'input_number', 'number']} onpick={(id) => (kammern[feld] = id)} />
+			</div>
+		{/each}
+		<p class="{HINT} sm:col-span-2">{tr('Damit kann ein Rezept am Tablet auf die Solltemperatur warten, und der Rand blinkt bei Überhitzung.')}</p>
+		<fieldset class="grid gap-3 border-t border-[var(--vc-line)] pt-4 text-sm sm:col-span-2 sm:grid-cols-2">
+			<legend class="sr-only">{tr('Roter Rand am Tablet')}</legend>
+			<label class="flex min-h-11 items-center gap-2 font-medium sm:col-span-2"><input type="checkbox" bind:checked={kammern.rand} />{tr('Tablet blinkt am Rand rot, wenn eine Kammer zu heiß ist')}</label>
+			{#if kammern.rand}
+				<label class="grid gap-1">{tr('Ab so viel über dem Sollbereich (°C)')}<input type="number" min="0" max="80" class="{FIELD} w-full min-w-0" bind:value={kammern.randGrad} required /></label>
+				<div class="self-end"><button type="button" class={BTN} disabled={busy} onclick={() => post('randtest', null)}>{tr('Am Tablet testen')}</button></div>
+				<p class="{HINT} sm:col-span-2">{tr('Gilt für alle Tablets mit einer Glutwerk-Kachel, auf jeder Seite. Nach dem Senken der Temperatur bleiben 30 Minuten zum Abkühlen.')}</p>
+			{/if}
+		</fieldset>
 		<div class="border-t border-[var(--vc-line)] pt-4 sm:col-span-2">
 			<h3 class="font-medium">{tr('Kerntemperaturfühler')}</h3>
 			<p class={HINT}>{tr('Erscheinen in der Kachel ihrer Kammer. Mit Zieltemperatur meldet sich auch das Handy, sobald sie erreicht ist und die Warnungen eingeschaltet sind.')}</p>
@@ -308,7 +324,16 @@
 	{/if}
 	{#if data.offen}<p class={HINT}>{tr('Einkaufszettel: {n} offen. Auf dem Handy über das Widget „Einkaufszettel“, in der Android-App auch ohne Verbindung.', { n: data.offen })}</p>{/if}
 </div>
+<div class="grid min-w-0 gap-4">
+{#if data.grundFehlt.length}
+	<section class="{PANEL} grid gap-2 p-4">
+		<h2 class="text-sm font-semibold">{tr('Grundrezepte')}</h2>
+		<p class={HINT}>{data.grundFehlt.join(', ')}</p>
+		<div><button class={BTN} disabled={busy} onclick={() => post('grund', null)}>{tr('Hinzufügen')}</button></div>
+	</section>
+{/if}
 <PlanListe plaene={data.plaene} stat={data.stat} aktiv={data.aktiv} gewaehlt={wahl?.id ?? ''} waehle={(p) => (gewaehltId = p.id)} favorit={(p) => post('favorit', { id: p.id, an: !data.stat[p.id]?.favorit })} />
+</div>
 </div>
 {/if}
 

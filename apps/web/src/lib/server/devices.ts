@@ -178,10 +178,10 @@ export function listDevices(): Device[] {
 }
 
 /** Namen der gekoppelten Geräte, auf deren Seiten ein passendes Widget liegt */
-export const geraeteMitWidget = (passt: (type: string) => boolean): string[] =>
+export const geraeteMitWidget = (passt: (type: string) => boolean): string[] => tabletsMitWidget(passt).map((d) => d.name);
+export const tabletsMitWidget = (passt: (type: string) => boolean): Device[] =>
 	listDevices()
-		.filter((d) => d.status === 'active' && devicePages(d).some((s) => (JSON.parse(getPage(s)?.layout ?? '{"widgets":[]}') as PageLayout).widgets.some((w) => passt(w.type))))
-		.map((d) => d.name);
+		.filter((d) => d.status === 'active' && devicePages(d).some((s) => (JSON.parse(getPage(s)?.layout ?? '{"widgets":[]}') as PageLayout).widgets.some((w) => passt(w.type))));
 
 export function activateDevice(id: string, name: string, page: string) {
 	const d = getDevice(id);
@@ -299,6 +299,7 @@ export type DeviceCommand =
 	| { type: 'show'; page: string } // Seite jetzt zeigen (z. B. über MCP)
 	| { type: 'message'; text: string; seconds: number } // Nachricht groß einblenden
 	| { type: 'event'; event: import('#lib/ereignisse.ts').EventShow } // Ereignis-Popup oder Hinweis
+	| { type: 'glutalarm'; alarm: import('#lib/glutwerk.ts').GlutAlarm } // Glutwerk: Kammer zu heiß, Rand blinkt rot
 	| { type: 'eventClose'; rule: string } // Ereignis dieser Regel ausblenden (Zustand erreicht)
 	| { type: 'voice'; voice: import('#lib/server/sprache.ts').VoiceShow }; // Sprachsteuerung: zuhören, Text, Antwort, Ton
 type Conn = (c: DeviceCommand) => void;

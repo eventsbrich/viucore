@@ -64,6 +64,7 @@ class Stand {
 			return 'Keine Verbindung zu ViuCore.';
 		}
 	};
+	aktualisiere = () => this.laden();
 	private laden = async () => {
 		try {
 			const r = await fetch('/api/glutwerk');

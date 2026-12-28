@@ -1,21 +1,35 @@
 // Glutwerk: Name und Anzahl der Grillkammern – eine Stelle für alle Pläne, Widgets, Warnungen und die KI
 import { getSetting, setSetting } from './db';
 import { ha } from './ha';
+import { db } from './db';
 import { FUEHLER_MAX, LEER, type Glutwerk, type GlutKammern, type Kernfuehler } from '../glutwerk';
 
 const KEY = 'glutwerk_kammern';
+/** Solange noch kein Fühler gewählt ist: den aus den Handywarnungen oder von einer Glutwerk-Kachel nehmen */
+function sensorSuche(ort: 'a' | 'b'): string {
+	const feld = ort === 'a' ? 'kammerA' : 'kammerB';
+	const w = getSetting<Record<string, string>>('glutwerk_warnung', {})[feld];
+	if (w) return w;
+	for (const { layout } of db.prepare("SELECT layout FROM pages WHERE layout LIKE '%\"glut%'").all() as { layout: string }[])
+		for (const x of (JSON.parse(layout) as { widgets: { type: string; props: Record<string, unknown> }[] }).widgets) {
+			const e = x.type === 'glutkammer' ? (x.props.kammer ?? 'a') === ort && x.props.entity : x.type.startsWith('glut') && x.props[feld + 'Entity'];
+			if (typeof e === 'string' && e) return e;
+		}
+	return '';
+}
+const mitSensor = (k: Partial<GlutKammern> & Pick<GlutKammern, 'anzahl' | 'kammerA' | 'kammerB'>): GlutKammern => ({ rand: true, randGrad: 5, ...k, fuehler: k.fuehler ?? [], sensorA: k.sensorA ?? sensorSuche('a'), sensorB: k.sensorB ?? sensorSuche('b') });
 export function getKammern(): GlutKammern {
 	const da = getSetting<GlutKammern | null>(KEY, null);
-	if (da) return { ...da, fuehler: da.fuehler ?? [] };
+	if (da) return mitSensor(da);
 	// Umstieg: Früher hatte jeder Plan eigene Namen. Einmalig die des aktiven Plans übernehmen, sonst die aus dem KI-Plan.
 	const s = getSetting<{ aktiv?: string; plaene?: Glutwerk[] }>('glutwerk', {});
 	const alt = s.plaene?.find((p) => p.id === s.aktiv) ?? getSetting<Partial<Glutwerk>>('glutwerk_ki', {});
 	// Kernfühler standen früher nur bei den Handywarnungen
 	const kern = getSetting<{ kern?: { entity: string; name: string; ziel: number }[] }>('glutwerk_warnung', {}).kern ?? [];
 	const fuehler = kern.slice(0, FUEHLER_MAX).map((k): Kernfuehler => ({ ort: 'a', name: k.name, typ: 'kabel', entity: k.entity, ziel: k.ziel }));
-	const neu: GlutKammern = { anzahl: 2, kammerA: alt.kammerA || LEER.kammerA, kammerB: alt.kammerB || LEER.kammerB, fuehler };
+	const neu: Omit<GlutKammern, 'sensorA' | 'sensorB' | 'rand' | 'randGrad'> = { anzahl: 2, kammerA: alt.kammerA || LEER.kammerA, kammerB: alt.kammerB || LEER.kammerB, fuehler };
 	setSetting(KEY, neu);
-	return neu;
+	return mitSensor(neu);
 }
 export function saveKammern(roh: Partial<GlutKammern>) {
 	const alt = getKammern();
@@ -34,9 +48,11 @@ export function saveKammern(roh: Partial<GlutKammern>) {
 			return { ort, name: txt(f.name) || `Fühler ${i + 1}`, typ: f.typ === 'funk' ? 'funk' : 'kabel', entity: /^(sensor|input_number|number)\.[a-z0-9_]+$/.test(entity) ? entity : '', ziel };
 		})
 	);
+	const sensor = (v: unknown) => (/^(sensor|input_number|number)\.[a-z0-9_]+$/.test(String(v)) ? String(v) : '');
+	const randGrad = Math.min(80, Math.max(0, Math.round(Number(roh.randGrad ?? 5)) || 0));
 	const belegt = fuehler.map((f) => f.entity).filter(Boolean);
 	if (new Set(belegt).size < belegt.length) throw new Error('Jeder Kernfühler braucht einen eigenen Sensor.');
-	setSetting(KEY, { anzahl, kammerA, kammerB, fuehler } satisfies GlutKammern);
+	setSetting(KEY, { anzahl, kammerA, kammerB, fuehler, sensorA: sensor(roh.sensorA), sensorB: sensor(roh.sensorB), rand: roh.rand !== false, randGrad } satisfies GlutKammern);
 }
 /** Kernfühler der vorhandenen Kammern */
 export function getFuehler(): Kernfuehler[] {

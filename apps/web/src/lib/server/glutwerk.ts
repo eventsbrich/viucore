@@ -1,10 +1,12 @@
 // Speicher für Grill-Zeitpläne samt Rezept. Einer ist aktiv und erscheint in den Glutwerk-Widgets.
 import { randomUUID } from 'node:crypto';
 import { getSetting, setSetting } from './db';
-import { LEER, MANUELL_MAX, MANUELL_MIN, SPANNE, SPANNE_MAX, mitSpanne, mitZeit, pruefe, type Glutwerk, type ManuellSchritt, type PlanStat } from '../glutwerk';
+import { LEER, MANUELL_MAX, MANUELL_MIN, SPANNE, SPANNE_MAX, aufZiel, einzigeKammer, mitSpanne, mitZeit, pruefe, terminiere, verschiebeAb, wartePunkt, zielOk, parseSoll, START_MAX, type Startart, type Glutwerk, type ManuellSchritt, type PlanStat, type RezeptListe, type Schritt } from '../glutwerk';
+import { GRUNDREZEPTE } from '../glutrezepte';
 import { getFuehler, getKammern, messwert } from './glutkammern';
 
 const KEY = 'glutwerk';
+const WARTEN = 'glutwerk_warten';
 interface Speicher {
 	aktiv: string;
 	plaene: Glutwerk[];
@@ -26,9 +28,11 @@ const finde = (s: Speicher, id: string) => {
 	return p;
 };
 
+/** Schritte ohne die Verschiebung durch das Warten auf die Solltemperatur */
+const urspruenglich = (p: Glutwerk, s = getSpeicher()) => s.stat[p.id]?.basis ?? p.schritte;
 export const holePlan = (id: string) => finde(getSpeicher(), id);
 
-export function savePlan(roh: Partial<Glutwerk>): Glutwerk {
+export function savePlan(roh: Partial<Glutwerk>, basis?: Schritt[]): Glutwerk {
 	const s = getSpeicher();
 	const p = pruefe(roh);
 	const i = s.plaene.findIndex((x) => x.id === p.id);
@@ -39,7 +43,7 @@ export function savePlan(roh: Partial<Glutwerk>): Glutwerk {
 		p.id = randomUUID();
 		s.plaene.push(p);
 	}
-	s.stat[p.id] = { ...s.stat[p.id], geaendert: Date.now() };
+	s.stat[p.id] = { ...s.stat[p.id], geaendert: Date.now(), basis };
 	setSetting(KEY, s);
 	return p;
 }
@@ -53,11 +57,12 @@ export function aktiviere(id: string) {
 	const s = getSpeicher();
 	if (id && !finde(s, id).datum) throw new Error('Bitte zuerst ein Datum eintragen und speichern.');
 	setSetting(KEY, { ...s, aktiv: id });
+	setSetting(WARTEN, {});
 }
 /** Kopie zum Wiederverwenden: ohne Datum, damit nichts versehentlich zur alten Zeit läuft */
 export const kopiere = (id: string, zusatz: string) => {
 	const p = finde(getSpeicher(), id);
-	return savePlan({ ...p, id: '', datum: '', name: `${p.name.slice(0, 50)} ${zusatz}` });
+	return savePlan({ ...p, schritte: urspruenglich(p), id: '', datum: '', name: `${p.name.slice(0, 50)} ${zusatz}` });
 };
 export function setzeFavorit(id: string, an: boolean) {
 	const s = getSpeicher();
@@ -96,6 +101,88 @@ export function setzeManuell(ort: unknown, soll: unknown, jetzt = Date.now()) {
 	if (!s.some((x) => x.soll !== 'aus')) return beendeManuell();
 	setSetting(MANUELL, { schritte: s.slice(-200) });
 	beendeTest();
+}
+// ---------- Rezeptliste am Tablet ----------
+export function rezeptListe(): RezeptListe {
+	const s = getSpeicher();
+	const rezepte = s.plaene
+		.filter((p) => p.schritte.length)
+		.map((p) => ({ ...p, schritte: urspruenglich(p, s) }))
+		.map(({ id, name, portionen, zutaten, schritte }) => ({ id, name, portionen, zutaten, schritte, favorit: !!s.stat[id]?.favorit, gegrillt: s.stat[id]?.gegrillt?.length ?? 0 }))
+		.sort((a, b) => Number(b.favorit) - Number(a.favorit) || a.name.localeCompare(b.name, 'de'));
+	const { sensorA, sensorB } = getKammern();
+	return { aktiv: s.aktiv, manuell: !!getManuell(), sensor: { a: !!sensorA, b: !!sensorB }, rezepte };
+}
+const uhrVon = (d: Date) => d.toLocaleTimeString('sv', { hour: '2-digit', minute: '2-digit' });
+/** Rezept vom Tablet starten: Zeiten verschieben, aktivieren, manuellen Modus und Testlauf beenden */
+export function starteRezept(id: unknown, roh: unknown, kammer: unknown, jetzt = new Date()) {
+	const alt = holePlan(String(id));
+	const p = { ...alt, schritte: urspruenglich(alt) };
+	if (!p.schritte.length) throw new Error('Dieses Rezept hat noch keine Schritte.');
+	const heute = jetzt.toLocaleDateString('sv');
+	const w = roh as { art?: unknown; minuten?: unknown; zeit?: unknown } | null;
+	let wann: Startart = { art: 'jetzt' };
+	if (w?.art === 'essen') {
+		if (!zielOk(heute, String(w.zeit))) throw new Error('Bitte eine gültige Uhrzeit wählen.');
+		wann = { art: 'essen', zeit: String(w.zeit) };
+	} else if (w?.art === 'minuten') {
+		const n = Math.round(Number(w.minuten));
+		if (!(n >= 1 && n <= START_MAX)) throw new Error(`Bitte 1 bis ${START_MAX} Minuten eintragen.`);
+		wann = { art: 'minuten', minuten: n };
+	} else if (w?.art === 'temp') wann = { art: 'temp' };
+	const nur = einzigeKammer(p.schritte);
+	const k = getKammern();
+	const ort = k.anzahl === 1 ? 'a' : kammer === 'a' || kammer === 'b' ? kammer : nur;
+	const schritte = nur ? p.schritte.map((s) => (s.ort ? { ...s, ort } : s)) : p.schritte;
+	if (wann.art === 'temp') {
+		const i = wartePunkt(schritte);
+		if (i < 0) throw new Error('Dieses Rezept hat keinen Schritt mit Solltemperatur.');
+		const sensor = schritte[i].ort === 'a' ? k.sensorA : k.sensorB;
+		if (messwert(sensor) === null) throw new Error('Der Temperaturfühler dieser Kammer liefert gerade keinen Wert.');
+	}
+	const { ziel } = terminiere(schritte, wann, heute, uhrVon(jetzt));
+	savePlan({ ...p, ...aufZiel(schritte, ziel.datum, ziel.zeit) }, wann.art === 'temp' ? schritte : undefined);
+	aktiviere(p.id);
+	beendeManuell();
+	beendeTest();
+	if (wann.art === 'temp') {
+		setSetting(WARTEN, { id: p.id });
+		pruefeWarten(jetzt.getTime());
+	}
+}
+/** Worauf das laufende Rezept wartet; null = auf nichts */
+function wartet() {
+	const { id } = getSetting<{ id?: string }>(WARTEN, {});
+	if (!id) return null;
+	const s = getSpeicher();
+	const p = s.aktiv === id ? s.plaene.find((x) => x.id === id) : undefined;
+	const i = p ? wartePunkt(p.schritte) : -1;
+	const ort = p?.schritte[i]?.ort;
+	const soll = p && ort && parseSoll(mitSpanne(p.schritte[i].soll, getSpanne()));
+	if (!p || !ort || !soll) return null;
+	const k = getKammern();
+	return { p, i, ort, ab: soll.lo, ist: messwert(ort === 'a' ? k.sensorA : k.sensorB) };
+}
+/** Hintergrund-Job: Solltemperatur erreicht → nächster Schritt beginnt jetzt; sonst rückt der Rest des Plans mit */
+export function pruefeWarten(jetzt = Date.now(), weiter = false) {
+	const w = wartet();
+	if (!w) return;
+	if (getManuell(jetzt)) return;
+	const liste = mitZeit(w.p);
+	if (jetzt < liste[w.i].t) return;
+	const schieben = (t: number) => savePlan({ ...w.p, schritte: verschiebeAb(w.p.schritte, w.i + 1, uhrVon(new Date(t))) }, getSpeicher().stat[w.p.id]?.basis);
+	const genug = weiter || (w.ist !== null && w.ist >= w.ab);
+	if (genug) schieben(jetzt);
+	else if (jetzt > liste[w.i + 1].t - 60_000) schieben(jetzt + 5 * 60_000);
+	// nach zwölf Stunden gilt das Warten als vergessen
+	if (genug || jetzt - liste[w.i].t > 12 * 3600_000) setSetting(WARTEN, {});
+}
+/** Grundrezepte ergänzen, die noch fehlen; liefert ihre Zahl */
+export function grundrezepteAnlegen(): number {
+	const da = new Set(getSpeicher().plaene.map((p) => p.name));
+	const neu = GRUNDREZEPTE.filter((r) => !da.has(r.name));
+	for (const r of neu) savePlan(r);
+	return neu.length;
 }
 // ---------- Sollbereich: feste Sollwerte gelten auf Tablets und für Warnungen als Bereich ----------
 export const getSpanne = () => getSetting<number>('glutwerk_spanne', SPANNE);
@@ -142,7 +229,11 @@ export const beendeTest = () => void (test = null);
 export function glutAnzeige() {
 	const t = getTest();
 	const fuehler = getFuehler().map((f) => ({ ...f, ist: messwert(f.entity) }));
-	if (!t) return { ...getLaufend(), fuehler };
+	if (!t) {
+		const plan = getLaufend();
+		const w = plan.manuell ? null : wartet();
+		return { ...plan, fuehler, ...(w && { warten: { ort: w.ort, ab: w.ab, ist: w.ist } }) };
+	}
 	const p = holePlan(t.id);
 	return { ...alsBereich(p), fuehler, datum: p.datum || new Date().toLocaleDateString('sv'), test: { vergangen: t.vergangen, dauer: t.dauer } };
 }

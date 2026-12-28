@@ -33,7 +33,7 @@
 <div class="flex h-full w-full flex-col gap-2 overflow-hidden p-4 {CARD}">
 	<div class="flex items-baseline justify-between gap-3 px-2">
 		<span class="wd-label truncate text-[16px]">{#if glut.test}<span class="mr-2 rounded-full px-2 py-0.5 text-[12px] font-semibold" style="background:#ffb878;color:#1d1a33">{tr('Testlauf')}</span>{/if}{glut.name}</span>
-		<span class="wd-sub shrink-0 text-[14px]">{naechster && !glut.plan.manuell ? tr('Nächster Schritt in {dauer}', { dauer: dauer(naechster.t - glut.jetzt) }) : liste.length && !glut.plan.manuell ? tr('Fertig') : ''}</span>
+		<span class="wd-sub shrink-0 text-[14px]">{glut.plan.warten && !glut.test ? tr('Wartet auf {n} °C', { n: glut.plan.warten.ab }) : naechster && !glut.plan.manuell ? tr('Nächster Schritt in {dauer}', { dauer: dauer(naechster.t - glut.jetzt) }) : liste.length && !glut.plan.manuell ? tr('Fertig') : ''}</span>
 	</div>
 	{#if glut.plan.manuell && timerEntity}
 		<GlutTimer entity={timerEntity} gross farbe={ACCENTS[farbeA]} />

@@ -2,13 +2,15 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { geraeteMitWidget } from '#lib/server/devices.ts';
 import { getKammern, saveKammern } from '#lib/server/glutkammern.ts';
+import { randTest } from '#lib/server/glutrand.ts';
+import { GRUNDREZEPTE } from '#lib/glutrezepte.ts';
 import type { GlutKammern } from '#lib/glutwerk.ts';
 import { getEinkauf, einkaufAnhaengen } from '#lib/server/einkauf.ts';
 import { getGlutKi, glutKiAufgaben, kiVorschlag } from '#lib/server/glutwerkki.ts';
 import { getWarnung, handyListe, saveWarnung, testMeldung } from '#lib/server/glutwarnung.ts';
-import { aktiviere, beendeManuell, beendeTest, getManuell, getSpanne, deletePlan, getSpeicher, getTest, holePlan, kopiere, savePlan, setzeFavorit, setzeSpanne, starteTest } from '#lib/server/glutwerk.ts';
+import { aktiviere, beendeManuell, beendeTest, getManuell, getSpanne, deletePlan, getSpeicher, getTest, grundrezepteAnlegen, holePlan, kopiere, savePlan, setzeFavorit, setzeSpanne, starteTest } from '#lib/server/glutwerk.ts';
 
-export const load: PageServerLoad = async () => ({ ...getSpeicher(), manuell: !!getManuell(), spanne: getSpanne(), kammern: getKammern(), test: getTest(), warnung: getWarnung(), handys: await handyListe(), sichtbar: geraeteMitWidget((t) => t.startsWith('glut')), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
+export const load: PageServerLoad = async () => ({ ...getSpeicher(), grundFehlt: GRUNDREZEPTE.map((r) => r.name).filter((n) => !getSpeicher().plaene.some((p) => p.name === n)), manuell: !!getManuell(), spanne: getSpanne(), kammern: getKammern(), test: getTest(), warnung: getWarnung(), handys: await handyListe(), sichtbar: geraeteMitWidget((t) => t.startsWith('glut')), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
 
 const tu = (fn: (d: unknown) => { ok: string; id?: string }) => async ({ request }: { request: Request }) => {
 	try {
@@ -27,6 +29,7 @@ export const actions: Actions = {
 		aktiviere(p.id);
 		return { id: p.id, ok: 'Plan gespeichert und aktiv.' };
 	}),
+	grund: tu(() => (grundrezepteAnlegen(), { ok: 'Grundrezepte hinzugefügt.' })),
 	einkauf: tu((id) => {
 		const n = einkaufAnhaengen(holePlan(String(id)).zutaten.split('\n'));
 		return { ok: n ? 'Zutaten auf den Einkaufszettel geschrieben.' : 'Alle Zutaten stehen schon auf dem Einkaufszettel.' };
@@ -57,6 +60,10 @@ export const actions: Actions = {
 		saveKammern(k);
 		setzeSpanne(k.spanne);
 		return { ok: 'Grill gespeichert.' };
+	}),
+	randtest: tu(() => {
+		if (!randTest()) throw new Error('Auf keinem Tablet liegt eine Glutwerk-Kachel.');
+		return { ok: 'Der Rand blinkt jetzt zehn Sekunden auf allen Tablets mit Glutwerk-Kachel.' };
 	}),
 	manuellende: tu(() => (beendeManuell(), { ok: 'Manueller Modus beendet. Es gilt wieder der Zeitplan.' })),
 	del: tu((id) => (deletePlan(String(id)), { ok: 'Plan gelöscht.' })),

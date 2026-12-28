@@ -18,6 +18,8 @@
 	import { provideNav, type Menu } from '#lib/menu.ts';
 	import { useTheme } from '#lib/theme.svelte.ts';
 	import EventLayer from '#lib/EventLayer.svelte';
+	import RandAlarm from '#lib/RandAlarm.svelte';
+	import type { GlutAlarm } from '#lib/glutwerk.ts';
 	import VoiceLayer from '#lib/VoiceLayer.svelte';
 	import { zettel } from '#lib/einkauf.svelte.ts';
 	import UpdateSchild from '#lib/UpdateSchild.svelte';
@@ -54,6 +56,7 @@
 	let message = $state<{ text: string; id: number } | null>(null);
 	let events = $state<EventLayer | null>(null);
 	let voice = $state<VoiceLayer | null>(null);
+	let rand = $state<RandAlarm | null>(null);
 	let msgTimer: ReturnType<typeof setTimeout> | undefined;
 	let showNav = $state(false);
 	// Handy (schmaler Bildschirm): Kopplungsansicht ohne QR-Code, Code kleiner
@@ -333,7 +336,7 @@
 				else if (h.stamp && h.stamp !== data.stamp) invalidate('viucore:device');
 			});
 			es.addEventListener('cmd', (e) => {
-				const c = JSON.parse((e as MessageEvent).data) as { type: string; on?: boolean; pct?: number; page?: string; text?: string; seconds?: number; event?: EventShow; rule?: string; voice?: { phase: string; text?: string; url?: string } };
+				const c = JSON.parse((e as MessageEvent).data) as { type: string; on?: boolean; pct?: number; page?: string; text?: string; seconds?: number; event?: EventShow; alarm?: GlutAlarm; rule?: string; voice?: { phase: string; text?: string; url?: string } };
 				if (c.type === 'paired' || c.type === 'config') invalidate('viucore:device');
 				else if (c.type === 'reload') location.reload();
 				else if (c.type === 'show' && c.page) {
@@ -357,6 +360,8 @@
 						else wake();
 					}
 					events?.push(c.event);
+				} else if (c.type === 'glutalarm' && c.alarm) {
+					rand?.push(c.alarm);
 				} else if (c.type === 'eventClose' && c.rule) {
 					events?.closeRule(c.rule);
 				} else if (c.type === 'message' && c.text) {
@@ -525,6 +530,7 @@
 
 		<EventLayer bind:this={events} />
 		<VoiceLayer bind:this={voice} />
+		<RandAlarm bind:this={rand} />
 
 		{#if identify}
 			<div transition:fade class="ident fixed inset-0 z-30 grid place-items-center bg-black/70" role="status">

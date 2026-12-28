@@ -10,6 +10,7 @@ import { httpsPflege } from './https';
 import { tickUhrwerk } from './uhrwerk';
 import { tickWecker } from './wecker';
 import { tickGlutwarnung } from './glutwarnung';
+import { tickGlut } from './glutrand';
 import { zaehleGegrillt } from './glutwerk';
 import { startEreignisse } from './ereignisse';
 import { startGruppen } from './gruppen';
@@ -91,5 +92,6 @@ export function startBackgroundJobs() {
 	if (!IS_DEV) setInterval(() => safe(tickWecker), 30_000);
 	// Glutwerk: Temperaturwarnungen aufs Handy
 	if (!IS_DEV) setInterval(() => safe(tickGlutwarnung), 30_000);
+	setInterval(() => safe(tickGlut), 10_000);
 	setInterval(() => safe(zaehleGegrillt), 60_000);
 }

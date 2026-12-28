@@ -24,6 +24,7 @@ export interface Glutwerk {
 	anzahl?: 1 | 2; // nur in der Anzeige: Zahl der Kammern
 	fuehler?: (Kernfuehler & { ist: number | null })[]; // nur in der Anzeige: Kerntemperaturen mit Messwert
 	spanne?: number; // nur in der Anzeige: Breite des Sollbereichs (± °C) um feste Sollwerte
+	warten?: { ort: 'a' | 'b'; ab: number; ist: number | null }; // nur in der Anzeige: Rezept wartet auf die Solltemperatur
 	manuell?: { seit: number }; // nur in der Anzeige: Sollwerte kommen vom Tablet statt aus dem Zeitplan
 }
 /** Am Tablet gesetzter Sollwert: Grad als Text oder 'aus' */
@@ -40,6 +41,10 @@ export interface GlutKammern {
 	kammerA: string;
 	kammerB: string;
 	fuehler: Kernfuehler[];
+	sensorA: string; // Garraumtemperatur, '' = kein Fühler
+	sensorB: string;
+	rand: boolean; // Tablets blinken am Rand rot, wenn eine Kammer zu heiß ist
+	randGrad: number; // erst ab so viel Grad über dem Sollbereich
 }
 /** Kerntemperaturfühler im Grillgut, fest einer Kammer zugeordnet */
 export interface Kernfuehler {
@@ -57,6 +62,7 @@ export interface PlanStat {
 	favorit?: boolean;
 	gegrillt?: string[]; // Tage (JJJJ-MM-TT), an denen der Plan zu Ende gelaufen ist
 	geaendert?: number;
+	basis?: Schritt[]; // Zeiten des Rezepts, bevor das Warten auf die Solltemperatur sie verschoben hat
 }
 
 export interface SollWert {
@@ -215,6 +221,22 @@ export function pruefeTemperaturen(p: Glutwerk, w: GlutWarnung, wert: (entity: s
 	return out;
 }
 
+/** Sollbereich, den die Kammer gerade überschreitet; null = alles gut. Beim Abkühlen auf einen niedrigeren Sollwert bleibt Zeit. */
+export function zuHeiss(p: Glutwerk, ort: 'a' | 'b', ist: number | null, grad: number, jetzt: number): SollWert | null {
+	const a = abschnitte(mitZeit(p), ort);
+	const i = a.findIndex((x) => jetzt >= x.von && jetzt < x.bis);
+	if (i < 0 || ist === null || ist <= a[i].hi + grad) return null;
+	const davor = a[i - 1];
+	if (davor && davor.bis === a[i].von && davor.hi > a[i].hi && jetzt - a[i].von < AUFHEIZEN) return null;
+	return a[i];
+}
+/** Meldung an die Tablets: Rand blinkt rot. Leere Liste = Entwarnung. */
+export interface GlutAlarm {
+	kammern: { name: string; ist: number; soll: string }[];
+	sekunden: number; // danach von selbst aus, falls keine neue Meldung kommt
+	test?: boolean;
+}
+
 /** Abweichung vom Sollbereich in Grad: 0 = im Bereich, negativ = zu kalt */
 export const abweichung = (ist: number, s: SollWert) => (ist < s.lo ? ist - s.lo : ist > s.hi ? ist - s.hi : 0);
 
@@ -287,6 +309,58 @@ export function rueckwaerts(liste: (Omit<Schritt, 'zeit'> & { vor: number })[], 
 		schritte: sortiert.map(({ vor, ...s }) => ({ ...s, zeit: alsZeit(ziel - vor) }))
 	};
 }
+/** Minuten vom ersten bis zum letzten Schritt */
+export function planDauer(schritte: Schritt[]): number {
+	let tag = 0;
+	schritte.forEach((s, i) => i && s.zeit < schritte[i - 1].zeit && tag++);
+	return schritte.length ? tag * TAG_MIN + minuten(schritte.at(-1)!.zeit) - minuten(schritte[0].zeit) : 0;
+}
+/** Wann ein Rezept vom Tablet beginnt. temp = Vorheizen sofort, weiter erst bei erreichter Solltemperatur */
+export type Startart = { art: 'jetzt' } | { art: 'temp' } | { art: 'minuten'; minuten: number } | { art: 'essen'; zeit: string };
+export const START_MAX = 720;
+/** Start und Essenszeit; bei „essen“ die nächste Uhrzeit, für die die Zeit noch reicht */
+export function terminiere(schritte: Schritt[], wann: Startart, heute: string, uhr: string) {
+	const dauer = planDauer(schritte);
+	const jetzt = zielMin(heute, uhr);
+	let ziel = wann.art === 'essen' ? zielMin(heute, wann.zeit) : jetzt + dauer + (wann.art === 'minuten' ? wann.minuten : 0);
+	while (ziel - dauer < jetzt) ziel += TAG_MIN;
+	const p = (m: number) => ({ datum: alsDatum(m), zeit: alsZeit(m) });
+	return { dauer, start: p(ziel - dauer), ziel: p(ziel) };
+}
+/** Die eine Kammer, die ein Plan nutzt; '' = keine oder beide */
+export function einzigeKammer(schritte: Schritt[]): Ort {
+	const k = new Set(schritte.map((s) => s.ort).filter(Boolean));
+	return k.size === 1 ? [...k][0] : '';
+}
+/** Schritt, bei dem auf die Solltemperatur gewartet werden kann (Vorheizen); -1 = keiner */
+export function wartePunkt(schritte: Schritt[]): number {
+	const i = schritte.findIndex((s) => s.ort && parseSoll(s.soll));
+	return i < schritte.length - 1 ? i : -1;
+}
+/** Ab Schritt i alles so verschieben, dass er um `uhr` beginnt (höchstens zwölf Stunden vor oder zurück) */
+export function verschiebeAb(schritte: Schritt[], i: number, uhr: string): Schritt[] {
+	let d = minuten(uhr) - minuten(schritte[i].zeit);
+	if (d > TAG_MIN / 2) d -= TAG_MIN;
+	else if (d < -TAG_MIN / 2) d += TAG_MIN;
+	return schritte.map((s, k) => (k < i ? s : { ...s, zeit: alsZeit(minuten(s.zeit) + d + TAG_MIN) }));
+}
+/** Eintrag der Rezeptliste am Tablet */
+export interface Rezept {
+	id: string;
+	name: string;
+	portionen: string;
+	zutaten: string;
+	schritte: Schritt[];
+	favorit: boolean;
+	gegrillt: number;
+}
+export interface RezeptListe {
+	aktiv: string;
+	manuell: boolean;
+	sensor: { a: boolean; b: boolean }; // Kammern mit Temperaturfühler
+	rezepte: Rezept[];
+}
+
 /** Ganzen Plan so verschieben, dass der letzte Schritt genau zur Zielzeit liegt */
 export function aufZiel(schritte: Schritt[], datum: string, zeit: string): { datum: string; schritte: Schritt[] } {
 	if (!schritte.length) return { datum, schritte };

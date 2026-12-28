@@ -7,7 +7,7 @@ import { beendeManuell, glutAnzeige, setzeManuell, setzeSpanne } from '#lib/serv
 
 export const GET: RequestHandler = async ({ locals }) => {
 	const d = locals.device;
-	if (!locals.user && !(d && ['glutverlauf', 'glutkammer', 'glutablauf', 'glutrezept', 'glutmanuell'].some((t) => deviceWidgets(d, t).length))) error(403, 'Für dieses Tablet nicht freigegeben');
+	if (!locals.user && !(d && ['glutverlauf', 'glutkammer', 'glutablauf', 'glutrezept', 'glutmanuell', 'glutrezepte'].some((t) => deviceWidgets(d, t).length))) error(403, 'Für dieses Tablet nicht freigegeben');
 	return json(glutAnzeige());
 };
 export const POST: RequestHandler = async ({ locals, request }) => {

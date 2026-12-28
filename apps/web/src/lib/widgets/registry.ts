@@ -65,6 +65,7 @@ import GlutVerlauf from './GlutVerlauf.svelte';
 import GlutKammer from './GlutKammer.svelte';
 import GlutAblauf from './GlutAblauf.svelte';
 import GlutRezept from './GlutRezept.svelte';
+import GlutRezepte from './GlutRezepte.svelte';
 import GlutManuell from './GlutManuell.svelte';
 import Einkaufszettel from './Einkaufszettel.svelte';
 import Seitenfenster from './Seitenfenster.svelte';
@@ -570,6 +571,15 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		icon: 'M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6M9 16h4', size: { w: 420, h: 440 }, defaults: {},
 		fields: [],
 		component: GlutRezept
+	},
+	glutrezepte: {
+		type: 'glutrezepte', group: 'Steuerung', name: 'Glutwerk: Rezeptliste', description: 'Rezepte antippen und direkt starten: sofort oder passend zur Essenszeit',
+		icon: 'M10 6h11M10 12h11M10 18h11M4 4l3 2-3 2zM4 10l3 2-3 2zM4 16l3 2-3 2z', size: { w: 480, h: 520 }, defaults: { auswahl: 'alle', color: 'orange' },
+		fields: [
+			{ key: 'auswahl', label: 'Anzeigen', kind: 'select', options: opt(['alle', 'Alle Rezepte'], ['favoriten', 'Nur Favoriten']) },
+			{ key: 'color', label: 'Farbe', kind: 'select', options: GLUT_FARBEN }
+		],
+		component: GlutRezepte
 	},
 	glutmanuell: {
 		type: 'glutmanuell', group: 'Steuerung', name: 'Glutwerk: Manuell', description: 'Solltemperaturen beider Kammern und Grill-Timer direkt am Tablet einstellen, ohne Zeitplan',
