@@ -638,14 +638,17 @@ export const WIDGETS: Record<string, WidgetDef> = {
 	},
 	geraete: {
 		type: 'geraete', group: 'Info', name: 'Gerätestatus', description: 'Waschmaschine, Trockner, Spülmaschine aus dem Geräte-Wächter: läuft, Restzeit, fertig',
-		icon: 'M4 3h16v18H4zM4 7h16M7 5h.01M10 5h.01M12 10a4 4 0 1 0 0 8a4 4 0 1 0 0-8', size: { w: 420, h: 220 }, defaults: { title: 'Geräte', entity: '', leer: 'zeigen', farbeLaeuft: 'orange', farbeFertig: 'gruen', blinken: 'ja' },
+		icon: 'M4 3h16v18H4zM4 7h16M7 5h.01M10 5h.01M12 10a4 4 0 1 0 0 8a4 4 0 1 0 0-8', size: { w: 420, h: 220 }, defaults: { title: 'Geräte', entity: '', leer: 'zeigen', farbeLaeuft: 'orange', farbeFertig: 'gruen', blinken: 'ja', farbeVerlauf: 'tuerkis' },
 		fields: [
 			{ key: 'title', label: 'Überschrift', kind: 'text' },
 			{ key: 'entity', label: 'Nur dieses Gerät (Leistungssensor aus dem Geräte-Wächter, leer = alle)', kind: 'entity', domains: ['sensor'], optional: true },
 			{ key: 'leer', label: 'Wenn nichts läuft', kind: 'select', options: opt(['zeigen', 'Hinweis „Alles ruhig“'], ['alle', 'Alle Geräte zeigen (auch aus)'], ['verbergen', 'Widget ausblenden']) },
 			{ key: 'farbeLaeuft', label: 'Farbe, wenn es läuft', kind: 'select', options: opt(['', 'Keine'], ['orange', 'Orange'], ['bernstein', 'Bernstein'], ['gelb', 'Gelb'], ['blau', 'Blau'], ['tuerkis', 'Türkis'], ['lila', 'Lila']) },
 			{ key: 'farbeFertig', label: 'Farbe, wenn fertig', kind: 'select', options: opt(['', 'Keine'], ['gruen', 'Grün'], ['tuerkis', 'Türkis'], ['blau', 'Blau'], ['gelb', 'Gelb'], ['lila', 'Lila'], ['rot', 'Rot']) },
-			{ key: 'blinken', label: 'Blinken, wenn fertig', kind: 'select', options: opt(['ja', 'Ja'], ['nein', 'Nein']) }
+			{ key: 'blinken', label: 'Effekt, wenn fertig', kind: 'select', options: opt(['ja', 'Blinken'], ['verlauf', 'Farbverlauf'], ['nein', 'Keiner']) },
+			{ key: 'farbeVerlauf', label: 'Zweite Farbe im Verlauf', kind: 'select', options: opt(['tuerkis', 'Türkis'], ['gruen', 'Grün'], ['blau', 'Blau'], ['lila', 'Lila'], ['gelb', 'Gelb'], ['orange', 'Orange'], ['rot', 'Rot']), show: (p) => p.blinken === 'verlauf' },
+			{ key: 'blinkDauer', label: 'Dauer eines Durchgangs', kind: 'range', min: 1, max: 20, step: 0.5, unit: 's', def: 3, show: (p) => p.blinken !== 'nein' },
+			{ key: 'blinkPause', label: 'Pause danach', kind: 'range', min: 0, max: 60, step: 1, unit: 's', def: 4, show: (p) => p.blinken !== 'nein' }
 		],
 		component: Geraete
 	},

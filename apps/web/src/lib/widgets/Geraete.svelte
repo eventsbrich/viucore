@@ -12,9 +12,12 @@
 		farbeLaeuft = 'orange',
 		farbeFertig = 'gruen',
 		blinken = 'ja',
+		farbeVerlauf = 'tuerkis',
+		blinkDauer = 3,
+		blinkPause = 4,
 		w = 420,
 		h = 220
-	}: { title?: string; entity?: string; leer?: string; farbeLaeuft?: string; farbeFertig?: string; blinken?: string; w?: number; h?: number } = $props();
+	}: { title?: string; entity?: string; leer?: string; farbeLaeuft?: string; farbeFertig?: string; /** Effekt bei „fertig“: ja = blinken, verlauf = Farbverlauf zieht durch, nein = keiner */ blinken?: string; /** zweite Farbe des Verlaufs */ farbeVerlauf?: string; /** Sekunden für einen Durchgang */ blinkDauer?: number; /** Sekunden Ruhe danach */ blinkPause?: number; w?: number; h?: number } = $props();
 
 	let all = $state.raw<GeraetLive[] | null>(null);
 	let failed = $state(false);
@@ -60,8 +63,35 @@
 		const fertig = list.some((g) => g.phase === 'fertig');
 		const laeuft = list.some((g) => g.phase === 'laeuft');
 		const c = fertig ? ACCENTS[farbeFertig] : laeuft ? ACCENTS[farbeLaeuft] : undefined;
-		return c ? { c, blink: fertig && blinken !== 'nein' } : null;
+		return c ? { c, blink: fertig && blinken !== 'nein' && blinken !== 'verlauf', verlauf: fertig && blinken === 'verlauf' } : null;
 	});
+	/** Effekt mit Pause, nur über opacity bzw. transform (flüssig auf Tablets). Läuft weiter, solange sich die Werte nicht ändern. */
+	type Effekt = { art: 'blinken' | 'verlauf' | ''; dauer: number; pause: number };
+	function effekt(node: HTMLElement, start: Effekt) {
+		let lauf: Animation | undefined;
+		let alt = '';
+		const update = (e: Effekt) => {
+			const neu = JSON.stringify(e);
+			if (neu === alt) return;
+			alt = neu;
+			lauf?.cancel();
+			lauf = undefined;
+			if (!e.art) return;
+			const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+			const dauer = Math.max(ruhig ? 3 : 1, Math.min(20, Number(e.dauer) || 3));
+			const pause = Math.max(0, Math.min(60, Number(e.pause) || 0));
+			const gesamt = dauer + pause;
+			const easing = 'ease-in-out';
+			const bilder: Keyframe[] =
+				e.art === 'blinken'
+					? [{ opacity: 1, offset: 0, easing }, { opacity: 0.2, offset: dauer / 2 / gesamt, easing }, { opacity: 1, offset: dauer / gesamt }, { opacity: 1, offset: 1 }]
+					: // genau eine Musterlänge weiter: Anfang und Ende sehen gleich aus, kein Sprung
+						[{ transform: 'translateX(-50%)', offset: 0, easing: pause ? easing : 'linear' }, { transform: 'translateX(0)', offset: dauer / gesamt }, { transform: 'translateX(0)', offset: 1 }];
+			lauf = node.animate(bilder, { duration: gesamt * 1000, iterations: Infinity });
+		};
+		update(start);
+		return { update, destroy: () => lauf?.cancel() };
+	}
 	let ringSize = $derived(Math.max(72, Math.min(170, h - 40, w * 0.3)));
 	const SICHER = { lernt: tr('lernt noch'), mittel: '', gut: '' };
 	const watt = (v: number | null) => (v == null ? '–' : v >= 1000 ? (v / 1000).toLocaleString(gebiet(), { maximumFractionDigits: 1 }) + ' kW' : Math.round(v) + ' W');
@@ -89,8 +119,9 @@
 
 {#if !hidden}
 	<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-	<div class="relative flex h-full w-full flex-col gap-3 overflow-hidden p-4 {CARD} {anyDone ? 'cursor-pointer' : ''}" style={tint ? `--g-c:${tint.c}` : ''} onclick={quittieren} title={anyDone ? tr('Antippen: als erledigt markieren') : undefined}>
-		{#if tint}<span class="tint pointer-events-none absolute inset-0" class:blink={tint.blink} aria-hidden="true"></span>{/if}
+	<div class="relative isolate flex h-full w-full flex-col gap-3 overflow-hidden p-4 {CARD} {anyDone ? 'cursor-pointer' : ''}" style={tint ? `--g-c:${tint.c}` : ''} onclick={quittieren} title={anyDone ? tr('Antippen: als erledigt markieren') : undefined}>
+		{#if tint}<span class="tint pointer-events-none absolute inset-0 -z-10" class:zart={tint.verlauf} use:effekt={{ art: tint.blink ? 'blinken' : '', dauer: blinkDauer, pause: blinkPause }} aria-hidden="true"></span>{/if}
+		{#if tint?.verlauf}<span class="fluss pointer-events-none absolute inset-y-0 left-0 -z-10" style="--g-c2:{ACCENTS[farbeVerlauf] ?? ACCENTS.tuerkis}" use:effekt={{ art: 'verlauf', dauer: blinkDauer, pause: blinkPause }} aria-hidden="true"></span>{/if}
 		{#if title && !big}<div class="wd-eyebrow truncate">{title}</div>{/if}
 		{#if failed && !all}
 			<p class="wd-sub m-auto text-center text-[15px]">{tr('Gerätestatus nicht erreichbar')}</p>
@@ -153,13 +184,17 @@
 			inset 0 0 0 2px color-mix(in srgb, var(--g-c) 75%, transparent),
 			inset 0 0 28px color-mix(in srgb, var(--g-c) 30%, transparent);
 	}
-	.tint.blink {
-		animation: g-blink 1.4s ease-in-out infinite;
+	/* beim Verlauf liefert .fluss die Fläche, .tint nur den Rand */
+	.tint.zart {
+		background: none;
 	}
-	@keyframes g-blink {
-		50% {
-			opacity: 0.2;
-		}
+	/* zwei Musterlängen von je 150 % der Kachel, verschoben wird um genau eine */
+	.fluss {
+		width: 300%;
+		opacity: 0.42;
+		background: linear-gradient(90deg, var(--g-c), var(--g-c2) 25%, var(--g-c) 50%, var(--g-c2) 75%, var(--g-c));
+		transform: translateX(-50%);
+		will-change: transform;
 	}
 	.big {
 		font-weight: 650;
@@ -179,9 +214,6 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.tint.blink {
-			animation-duration: 3s;
-		}
 		.spin {
 			animation: none;
 		}

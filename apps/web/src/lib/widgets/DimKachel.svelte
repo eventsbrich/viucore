@@ -16,6 +16,10 @@
 	let dimmbar = $derived(((st?.attributes.supported_color_modes as string[] | undefined) ?? []).some((m) => m !== 'onoff'));
 	let hoch = $derived(richtung === 'hoch' || (!richtung && h > w * 1.1));
 	let stapel = $derived(h >= 150);
+	// Zeile wie die Schalter daneben: flach wie Stil „Pille“, höher wie Stil „Schalter“ (gleiche Maße für Symbol und Schrift)
+	let flach = $derived(h <= 84);
+	let chip = $derived(stapel ? 46 : flach ? Math.min(h, 72) - 14 : 44);
+	let symbol = $derived(stapel ? 26 : flach ? Math.round(Math.min(h, 72) * 0.4) : 24);
 
 	// manche Lampen melden keine Helligkeit: eingeschaltet = voll
 	let roh = $derived(st?.attributes.brightness as number | null | undefined);
@@ -104,12 +108,19 @@
 	}
 </script>
 
-{#snippet inhalt()}
-	<span class="chip grid shrink-0 place-items-center rounded-full"><Icon name={icon || 'licht'} size={stapel ? 26 : 22} color="currentColor" /></span>
-	<span class="min-w-0 {stapel ? 'mt-auto w-full' : 'flex flex-1 items-center justify-between gap-3'}">
-		<span class="block truncate text-[17px] font-semibold">{label}</span>
-		<span class="block shrink-0 font-semibold tabular-nums {stapel ? 'text-[26px] leading-tight' : 'text-[19px]'}">{text}</span>
-	</span>
+{#snippet inhalt(voll: boolean)}
+	<span class="wd-chip shrink-0 !rounded-full" style="width:{chip}px;height:{chip}px"><Icon name={icon || 'licht'} size={symbol} color={voll ? 'currentColor' : 'var(--wd-icon)'} /></span>
+	{#if stapel}
+		<span class="mt-auto w-full min-w-0">
+			<span class="block truncate text-[17px] font-semibold">{label}</span>
+			<span class="block text-[26px] leading-tight font-semibold tabular-nums">{text}</span>
+		</span>
+	{:else}
+		<span class="min-w-0 flex-1">
+			<span class="wd-label block truncate leading-tight {flach ? 'text-[16px]' : 'text-[17px]'}">{label}</span>
+			<span class="stand block truncate tabular-nums {flach ? 'text-[13px]' : 'text-[14px]'} {wert > 0 && !weg ? 'wd-ink an font-medium' : 'wd-sub'}">{text}</span>
+		</span>
+	{/if}
 {/snippet}
 
 <div
@@ -132,9 +143,9 @@
 	onpointercancel={abbruch}
 	onkeydown={taste}
 >
-	<div class="lage wd-ink" class:stapel>{@render inhalt()}</div>
+	<div class="lage" class:stapel class:flach>{@render inhalt(false)}</div>
 	<!-- gleiche Beschriftung in dunkler Schrift, nur im gefüllten Teil sichtbar -->
-	<div class="lage voll" class:stapel aria-hidden="true" style="background:{verlauf};clip-path:{maske}">{@render inhalt()}</div>
+	<div class="lage voll" class:stapel class:flach aria-hidden="true" style="background:{verlauf};clip-path:{maske}">{@render inhalt(true)}</div>
 	{#if wert > 0 && wert < 100}<i class="kante" class:hoch aria-hidden="true" style={hoch ? `bottom:${wert}%` : `left:${wert}%`}></i>{/if}
 </div>
 
@@ -144,9 +155,12 @@
 		inset: 0;
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		padding: 12px 18px;
+		gap: 12px;
+		padding: 0 16px;
 		pointer-events: none;
+	}
+	.lage.flach {
+		padding: 0 20px 0 6px;
 	}
 	.lage.stapel {
 		flex-direction: column;
@@ -157,12 +171,14 @@
 		color: #14100a;
 		transition: clip-path 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 	}
-	.chip {
-		width: 46px;
-		height: 46px;
-		background: rgba(var(--wd-rgb), 0.1);
+	.an {
+		color: var(--licht);
 	}
-	.voll .chip {
+	.voll :is(.wd-label, .stand) {
+		color: inherit;
+		filter: none;
+	}
+	.voll .wd-chip {
 		background: rgba(255, 255, 255, 0.35);
 	}
 	/* feine helle Kante am Ende der Füllung */
