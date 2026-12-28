@@ -19,12 +19,13 @@
 	let ist = $derived(probe ? (probe.at(-1)?.v ?? null) : num(live.get(entity)));
 	let liste = $derived(mitZeit(glut.plan));
 	let alle = $derived(abschnitte(liste, ort));
-	// Gibt der Plan dieser Kammer keinen Sollwert, wird sie nicht gebraucht – im Editor bleibt sie blass sichtbar
-	let gebraucht = $derived(!(ort === 'b' && glut.plan.anzahl === 1) && (!liste.length || alle.length > 0));
+	// Kernfühler ohne Messwert (nicht eingesteckt, ausgeschaltet) erscheinen nur im Editor
+	let kern = $derived(glut.kern(ort).filter((f) => editing || f.ist != null));
+	// Ohne Sollwert im Plan und ohne aktiven Kernfühler wird die Kammer nicht gebraucht – im Editor bleibt sie blass sichtbar
+	let gebraucht = $derived(!(ort === 'b' && glut.plan.anzahl === 1) && (!liste.length || alle.length > 0 || kern.some((f) => f.ist != null)));
 	let soll = $derived(sollBei(alle, glut.jetzt));
 	let spaeter = $derived(alle.find((a) => a.von > glut.jetzt));
 	let naechster = $derived(liste.find((s) => s.ort === ort && s.t > glut.jetzt));
-	let kern = $derived(glut.kern(ort));
 	let diff = $derived(ist == null || !soll ? null : abweichung(ist, soll));
 	let status = $derived.by(() => {
 		if (!soll) return { text: spaeter ? tr('Startet um {zeit}', { zeit: new Date(spaeter.von).toLocaleTimeString(gebiet(), { hour: '2-digit', minute: '2-digit' }) }) : tr('Kein Sollwert'), farbe: 'rgba(var(--wd-rgb), .7)', d: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18' };
