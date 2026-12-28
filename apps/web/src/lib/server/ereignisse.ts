@@ -53,6 +53,10 @@ export function cleanRule(r: Partial<EventRule>): EventRule {
 		farbeVerlauf: /^[a-z]{2,12}$/.test(String(r.farbeVerlauf ?? '')) ? String(r.farbeVerlauf) : 'tuerkis',
 		effektDauer: Math.max(1, Math.min(20, Number(r.effektDauer ?? 3) || 3)),
 		effektPause: Math.max(0, Math.min(60, Number(r.effektPause ?? 4) || 0)),
+		verlaufStaerke: Math.max(10, Math.min(100, Number(r.verlaufStaerke ?? 42) || 42)),
+		verlaufBreite: Math.max(50, Math.min(300, Number(r.verlaufBreite ?? 150) || 150)),
+		verlaufRichtung: ['quer', 'schraeg', 'hoch'].includes(String(r.verlaufRichtung)) ? String(r.verlaufRichtung) : 'quer',
+		farbRand: r.farbRand !== false,
 		sound: !!r.sound,
 		wake: !!r.wake,
 		quietFrom: TIME.test(String(r.quietFrom)) ? String(r.quietFrom) : '',
@@ -103,7 +107,11 @@ export function dispatch(rule: EventRule, state = '', test = false) {
 		effekt: effektVon(rule),
 		farbeVerlauf: rule.farbeVerlauf,
 		effektDauer: rule.effektDauer,
-		effektPause: rule.effektPause
+		effektPause: rule.effektPause,
+		verlaufStaerke: rule.verlaufStaerke,
+		verlaufBreite: rule.verlaufBreite,
+		verlaufRichtung: rule.verlaufRichtung,
+		farbRand: rule.farbRand !== false
 	};
 	const targets = listDevices().filter((d) => d.status === 'active' && (!rule.tablets.length || rule.tablets.includes(d.id)));
 	for (const d of targets) {

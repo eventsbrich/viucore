@@ -8,7 +8,7 @@
 	import type { CoverLook } from '#lib/ui.ts';
 	import { nameOf, CARD, freeBtnStyle } from './util';
 
-	let { entity = '', name = '', look = '', icon = '', btnFree = 'nein', btnCol = 'nein', btnX = 100, btnY = 50, btnW = 50, h = 170 }: { entity?: string; name?: string; look?: CoverLook | ''; icon?: string; btnFree?: string; btnCol?: string; btnX?: number | string; btnY?: number | string; btnW?: number | string; w?: number; h?: number } = $props();
+	let { entity = '', name = '', look = '', icon = '', btnFree = 'nein', btnCol = 'nein', btnStil = '', btnX = 100, btnY = 50, btnW = 50, h = 170 }: { entity?: string; name?: string; look?: CoverLook | ''; icon?: string; btnFree?: string; btnCol?: string; btnStil?: string; btnX?: number | string; btnY?: number | string; btnW?: number | string; w?: number; h?: number } = $props();
 	const live = useLive();
 	let st = $derived(live.get(entity));
 	let label = $derived(name || nameOf(st, tr('Rollo')));
@@ -39,7 +39,11 @@
 	// Knöpfe wie beim Saugroboter: im Stil vorgesehen, untereinander rechts oder frei verschoben
 	let frei = $derived(btnFree === 'ja');
 	let spalte = $derived(btnCol === 'ja' && !frei);
-	let btnH = $derived(btnCol === 'ja' ? Math.max(20, Math.min(42, Math.floor((h - 36) / 3))) : Math.min(42, h - 24));
+	// Beschriftet wie beim Saugroboter (Hoch, Stopp, Runter); automatisch, sobald die Knöpfe untereinander stehen
+	let worte = $derived(btnStil === 'worte' || (!btnStil && btnCol === 'ja'));
+	// untereinander: volle Höhe der Saugroboter-Knöpfe (40 px), auf flachen Kacheln so viel, wie hineinpasst
+	let btnH = $derived(btnCol === 'ja' ? Math.max(20, Math.min(40, Math.floor((h - 28) / 3))) : Math.min(44, h - 24));
+	let bezug = $derived(moving || (pos >= 99 ? 'down' : 'up')); // farbig: fährt gerade, sonst die sinnvolle Richtung
 	// Symbol links: in flachen Zeilen so groß wie bei den Schaltern im Stil „Pille“
 	let flach = $derived(h <= 84);
 	let chip = $derived(flach ? Math.min(h, 72) - 14 : 44);
@@ -47,6 +51,17 @@
 </script>
 
 {#snippet buttons(size: number, hoehe = 46)}
+	{#if worte}{@render beschriftet(size ? hoehe : hoehe === 46 ? 44 : hoehe, size)}{:else}{@render pfeile(size, hoehe)}{/if}
+{/snippet}
+
+<!-- blass heißt „gerade nichts zu tun“, tippen geht trotzdem: manche Rollos melden ihre Stellung ungenau -->
+{#snippet beschriftet(hoehe: number, size: number)}
+	{#each [{ k: 'up', t: tr('Hoch'), a: tr('{label} hoch', { label }), s: 'open_cover', aus: pos >= 99 && !moving }, { k: 'stop', t: tr('Stopp'), a: tr('{label} stoppen', { label }), s: 'stop_cover', aus: !moving }, { k: 'down', t: tr('Runter'), a: tr('{label} runter', { label }), s: 'close_cover', aus: pos <= 1 && !moving }] as b (b.k)}
+		<button class="wd-btn worte min-w-0 text-[14px] font-semibold {size ? 'px-3' : ''}" class:is-on={!offline && bezug === b.k} class:blass={b.aus} style="height:{Math.min(hoehe, 44)}px" aria-label={b.a} disabled={offline} onclick={() => call(b.s)}>{b.t}</button>
+	{/each}
+{/snippet}
+
+{#snippet pfeile(size: number, hoehe: number)}
 	<button class="wd-btn" style={size ? `width:${size}px;height:${size}px` : `height:${hoehe}px`} class:is-on={moving === 'up'} aria-label={tr('{label} hoch', { label })} disabled={offline} onclick={() => call('open_cover')}>
 		<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d={ARROW.up} /></svg>
 	</button>
@@ -78,7 +93,7 @@
 	{#if frei}
 		<div class="grid gap-2 {btnCol === 'ja' ? 'grid-cols-1' : 'grid-cols-3'}" style={freeBtnStyle(btnX, btnY, btnW)}>{@render buttons(0, btnH)}</div>
 	{:else if spalte}
-		<div class="grid w-[min(7.5rem,27%)] shrink-0 grid-cols-1 gap-1.5">{@render buttons(0, btnH)}</div>
+		<div class="grid shrink-0 grid-cols-1 gap-2" style="width:{style === 'fenster' ? 'min(7.5rem,27%)' : 'min(7.5rem,40%)'}">{@render buttons(0, btnH)}</div>
 	{/if}
 {/snippet}
 
@@ -106,7 +121,7 @@
 		{#if frei}{@render extra()}{:else}<div class="grid grid-cols-3 gap-2">{@render buttons(0)}</div>{/if}
 	</div>
 {:else if style === 'ohnebild'}
-	<div class="relative flex h-full w-full justify-center gap-3 px-4 py-3 {spalte ? 'items-center' : 'flex-col'} {CARD}">
+	<div class="relative flex h-full w-full justify-center px-4 {h < 130 ? 'gap-2 py-1.5' : 'gap-3 py-3'} {spalte ? 'items-center' : 'flex-col'} {CARD}">
 		<div class="flex min-w-0 items-center gap-3 {spalte ? 'flex-1' : ''}">
 			{#if icon}{@render symbol()}{/if}
 			<div class="min-w-0">
@@ -156,6 +171,13 @@
 {/if}
 
 <style>
+	/* Farbe wie beim Saugroboter; die Knopffarbe der Seite geht vor */
+	.worte {
+		--wd-c: #7ee8f0;
+	}
+	.worte.blass {
+		opacity: 0.4;
+	}
 	.frame {
 		border-radius: 10px;
 		background: linear-gradient(180deg, #f3eee6, #d8d0c3);

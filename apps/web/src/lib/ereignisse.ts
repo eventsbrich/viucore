@@ -27,6 +27,10 @@ export interface EventRule {
 	farbeVerlauf?: string; // zweite Farbe beim Verlauf (ACCENTS-Schlüssel)
 	effektDauer?: number; // Sekunden für einen Durchgang
 	effektPause?: number; // Sekunden Ruhe danach
+	verlaufStaerke?: number; // Deckkraft in %
+	verlaufBreite?: number; // Länge einer Farbwelle in % der Kachel
+	verlaufRichtung?: string; // quer, schraeg, hoch
+	farbRand?: boolean; // farbiger Rand (fehlt = ja)
 	sound: boolean;
 	wake: boolean; // Bildschirm einschalten
 	quietFrom: string; // HH:MM – in dieser Zeit nichts zeigen (leer = nie still)
@@ -55,6 +59,10 @@ export interface EventShow {
 	farbeVerlauf?: string;
 	effektDauer?: number;
 	effektPause?: number;
+	verlaufStaerke?: number; // Deckkraft in %
+	verlaufBreite?: number; // Länge einer Farbwelle in % der Kachel
+	verlaufRichtung?: string; // quer, schraeg, hoch
+	farbRand?: boolean; // farbiger Rand (fehlt = ja)
 }
 
 /** Effekt einer Regel, auch für ältere mit nur „blinken“ */
@@ -154,6 +162,10 @@ export const blankRule = (): EventRule => ({
 	farbeVerlauf: 'tuerkis',
 	effektDauer: 3,
 	effektPause: 4,
+	verlaufStaerke: 42,
+	verlaufBreite: 150,
+	verlaufRichtung: 'quer',
+	farbRand: true,
 	sound: true,
 	wake: true,
 	quietFrom: '',

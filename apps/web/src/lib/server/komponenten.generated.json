@@ -1,6 +1,6 @@
 {
-	"erzeugt": "2026-12-28T22:25:54.946Z",
-	"viucore": "0.144.0",
+	"erzeugt": "2026-12-28T22:41:02.893Z",
+	"viucore": "0.145.0",
 	"basisImage": "node:22-bookworm-slim",
 	"nodeLinie": 22,
 	"debianPakete": [

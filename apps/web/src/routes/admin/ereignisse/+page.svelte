@@ -9,7 +9,7 @@
 	import ZustandWahl from '#lib/editor/ZustandWahl.svelte';
 	import { PANEL, BTN, BTN_PRIMARY, BTN_DANGER, FIELD, SELECT, HINT } from '#lib/admin/ui.ts';
 	import { OPS, TEMPLATES, blankRule, effektVon, stateHints, type EventRule } from '#lib/ereignisse.ts';
-	import { ACCENTS, SCHACHBRETT, verlaufFarbe } from '#lib/widgets/util.ts';
+	import { ACCENTS, SCHACHBRETT } from '#lib/widgets/util.ts';
 	import EreignisFlaeche from '#lib/EreignisFlaeche.svelte';
 	import type { EffektArt } from '#lib/effekt.ts';
 	const EFFEKTE: [EffektArt, string][] = [['', 'Keiner'], ['blinken', 'Blinken'], ['verlauf', 'Farbverlauf']];
@@ -35,7 +35,7 @@
 	function open(r: EventRule) {
 		const k = structuredClone($state.snapshot(r) as EventRule);
 		// ältere Regeln kennen nur „blinken“
-		edit = { ...k, effekt: effektVon(k), farbeVerlauf: k.farbeVerlauf || 'tuerkis', effektDauer: k.effektDauer ?? 3, effektPause: k.effektPause ?? 4 };
+		edit = { ...k, effekt: effektVon(k), farbeVerlauf: k.farbeVerlauf || 'tuerkis', effektDauer: k.effektDauer ?? 3, effektPause: k.effektPause ?? 4, verlaufStaerke: k.verlaufStaerke ?? 42, verlaufBreite: k.verlaufBreite ?? 150, verlaufRichtung: k.verlaufRichtung ?? 'quer', farbRand: k.farbRand !== false };
 		queueMicrotask(() => editEl?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 	}
 	async function save() {
@@ -159,6 +159,16 @@
 							</button>
 						{/each}
 					</div>
+					<span class="mt-2">{tr('Richtung des Verlaufs')}</span>
+					<div class="grid grid-cols-3 gap-1 rounded-xl bg-black/20 p-1" role="group" aria-label={tr('Richtung des Verlaufs')}>
+						{#each [['quer', 'Seitlich'], ['schraeg', 'Schräg'], ['hoch', 'Von oben']] as [k, l] (k)}
+							<button type="button" class="min-h-11 rounded-lg {edit.verlaufRichtung === k ? 'bg-white/15 font-medium' : 'text-white/70'}" aria-pressed={edit.verlaufRichtung === k} onclick={() => edit && (edit.verlaufRichtung = k)}>{tr(l)}</button>
+						{/each}
+					</div>
+					<div class="mt-2 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+						<label class="grid gap-1"><span class="flex justify-between"><span>{tr('Stärke des Verlaufs')}</span><span class="text-muted">{edit.verlaufStaerke} %</span></span><input type="range" min="10" max="100" step="2" class="accent-glow" bind:value={edit.verlaufStaerke} /></label>
+						<label class="grid gap-1"><span class="flex justify-between"><span>{tr('Breite der Farbwelle')}</span><span class="text-muted">{edit.verlaufBreite} %</span></span><input type="range" min="50" max="300" step="10" class="accent-glow" bind:value={edit.verlaufBreite} /></label>
+					</div>
 				{/if}
 				{#if edit.effekt}
 					<div class="mt-2 grid gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -166,8 +176,9 @@
 						<label class="grid gap-1"><span class="flex justify-between"><span>{tr('Pause danach')}</span><span class="text-muted">{edit.effektPause} s</span></span><input type="range" min="0" max="60" step="1" class="accent-glow" bind:value={edit.effektPause} /></label>
 					</div>
 				{/if}
+				<label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="h-5 w-5 rounded border-white/30 bg-white/5 text-glow" bind:checked={edit.farbRand} /> {tr('Farbiger Rand')}</label>
 				<div class="relative isolate mt-2 w-full max-w-[380px] overflow-hidden rounded-2xl border border-white/15 bg-[#1c1938] px-5 py-4" aria-label={tr('Vorschau')} role="img">
-					<EreignisFlaeche farbe={(edit.farbe && ACCENTS[edit.farbe]) || 'var(--color-glow)'} farbe2={verlaufFarbe(edit.farbeVerlauf)} art={edit.effekt} dauer={edit.effektDauer} pause={edit.effektPause} />
+					<EreignisFlaeche e={edit} />
 					<span class="block truncate text-[18px] font-semibold" style="color:#fff">{edit.title || edit.name || tr('Vorschau')}</span>
 					<span class="block text-[12px]" style="color:rgba(255,255,255,.65)">{tr('Vorschau')}</span>
 				</div>

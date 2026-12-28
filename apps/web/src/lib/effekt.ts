@@ -2,7 +2,7 @@
 
 /** Effekt mit Pause, nur über opacity bzw. transform (flüssig auf Tablets). Läuft weiter, solange sich die Werte nicht ändern. */
 export type EffektArt = 'blinken' | 'verlauf' | '';
-export type Effekt = { art: EffektArt; dauer: number; pause: number };
+export type Effekt = { art: EffektArt; dauer: number; pause: number; /** Verlauf: Zahl der Wellen im Element, verschoben wird um genau eine */ wellen?: number; /** Verlauf von oben nach unten */ hoch?: boolean };
 export function effekt(node: HTMLElement, start: Effekt) {
 	let lauf: Animation | undefined;
 	let alt = '';
@@ -18,11 +18,12 @@ export function effekt(node: HTMLElement, start: Effekt) {
 		const pause = Math.max(0, Math.min(60, Number(e.pause) || 0));
 		const gesamt = dauer + pause;
 		const easing = 'ease-in-out';
+		const schub = (p: number) => `translate${e.hoch ? 'Y' : 'X'}(${p}%)`;
 		const bilder: Keyframe[] =
 			e.art === 'blinken'
 				? [{ opacity: 1, offset: 0, easing }, { opacity: 0.2, offset: dauer / 2 / gesamt, easing }, { opacity: 1, offset: dauer / gesamt }, { opacity: 1, offset: 1 }]
 				: // genau eine Musterlänge weiter: Anfang und Ende sehen gleich aus, kein Sprung
-					[{ transform: 'translateX(-50%)', offset: 0, easing: pause ? easing : 'linear' }, { transform: 'translateX(0)', offset: dauer / gesamt }, { transform: 'translateX(0)', offset: 1 }];
+					[{ transform: schub(-100 / (e.wellen ?? 2)), offset: 0, easing: pause ? easing : 'linear' }, { transform: schub(0), offset: dauer / gesamt }, { transform: schub(0), offset: 1 }];
 		lauf = node.animate(bilder, { duration: gesamt * 1000, iterations: Infinity });
 	};
 	update(start);

@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { ACCENTS, CARD, verlaufFarbe } from './util';
 	import { effekt } from '#lib/effekt.ts';
+	import VerlaufFlaeche from '#lib/VerlaufFlaeche.svelte';
 	import { dauerText, typInfo, uhrzeit, type GeraetLive } from '#lib/geraete.ts';
 
 	let {
@@ -14,11 +15,16 @@
 		farbeFertig = 'gruen',
 		blinken = 'ja',
 		farbeVerlauf = 'tuerkis',
+		verlaufStaerke = 42,
+		verlaufBreite = 150,
+		verlaufRichtung = 'quer',
+		farbRand = '',
+		kartenRahmen = '',
 		blinkDauer = 3,
 		blinkPause = 4,
 		w = 420,
 		h = 220
-	}: { title?: string; entity?: string; leer?: string; farbeLaeuft?: string; farbeFertig?: string; /** Effekt bei „fertig“: ja = blinken, verlauf = Farbverlauf zieht durch, nein = keiner */ blinken?: string; /** zweite Farbe des Verlaufs */ farbeVerlauf?: string; /** Sekunden für einen Durchgang */ blinkDauer?: number; /** Sekunden Ruhe danach */ blinkPause?: number; w?: number; h?: number } = $props();
+	}: { title?: string; entity?: string; leer?: string; farbeLaeuft?: string; farbeFertig?: string; /** Effekt bei „fertig“: ja = blinken, verlauf = Farbverlauf zieht durch, nein = keiner */ blinken?: string; /** zweite Farbe des Verlaufs */ farbeVerlauf?: string; verlaufStaerke?: number; verlaufBreite?: number; verlaufRichtung?: string; /** '' = wie „Rahmen“ des Widgets */ farbRand?: string; kartenRahmen?: string; /** Sekunden für einen Durchgang */ blinkDauer?: number; /** Sekunden Ruhe danach */ blinkPause?: number; w?: number; h?: number } = $props();
 
 	let all = $state.raw<GeraetLive[] | null>(null);
 	let failed = $state(false);
@@ -66,6 +72,8 @@
 		const c = fertig ? ACCENTS[farbeFertig] : laeuft ? ACCENTS[farbeLaeuft] : undefined;
 		return c ? { c, blink: fertig && blinken !== 'nein' && blinken !== 'verlauf', verlauf: fertig && blinken === 'verlauf' } : null;
 	});
+	// farbiger Rand bei „läuft“ und „fertig“: ohne eigene Wahl nur, wenn das Widget einen Rahmen hat
+	let randlos = $derived(farbRand === 'nein' || (farbRand !== 'ja' && (kartenRahmen === 'ohne' || kartenRahmen === 'frei')));
 	let ringSize = $derived(Math.max(72, Math.min(170, h - 40, w * 0.3)));
 	const SICHER = { lernt: tr('lernt noch'), mittel: '', gut: '' };
 	const watt = (v: number | null) => (v == null ? '–' : v >= 1000 ? (v / 1000).toLocaleString(gebiet(), { maximumFractionDigits: 1 }) + ' kW' : Math.round(v) + ' W');
@@ -94,8 +102,8 @@
 {#if !hidden}
 	<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 	<div class="relative isolate flex h-full w-full flex-col gap-3 overflow-hidden p-4 {CARD} {anyDone ? 'cursor-pointer' : ''}" style={tint ? `--g-c:${tint.c}` : ''} onclick={quittieren} title={anyDone ? tr('Antippen: als erledigt markieren') : undefined}>
-		{#if tint}<span class="tint pointer-events-none absolute inset-0 -z-10" class:zart={tint.verlauf} use:effekt={{ art: tint.blink ? 'blinken' : '', dauer: blinkDauer, pause: blinkPause }} aria-hidden="true"></span>{/if}
-		{#if tint?.verlauf}<span class="fluss pointer-events-none absolute inset-y-0 left-0 -z-10" style="--g-c2:{verlaufFarbe(farbeVerlauf)}" use:effekt={{ art: 'verlauf', dauer: blinkDauer, pause: blinkPause }} aria-hidden="true"></span>{/if}
+		{#if tint}<span class="tint pointer-events-none absolute inset-0 -z-10" class:zart={tint.verlauf} class:randlos use:effekt={{ art: tint.blink ? 'blinken' : '', dauer: blinkDauer, pause: blinkPause }} aria-hidden="true"></span>{/if}
+		{#if tint?.verlauf}<VerlaufFlaeche farbe={tint.c} farbe2={verlaufFarbe(farbeVerlauf)} dauer={blinkDauer} pause={blinkPause} staerke={verlaufStaerke} breite={verlaufBreite} richtung={verlaufRichtung} />{/if}
 		{#if title && !big}<div class="wd-eyebrow truncate">{title}</div>{/if}
 		{#if failed && !all}
 			<p class="wd-sub m-auto text-center text-[15px]">{tr('Gerätestatus nicht erreichbar')}</p>
@@ -158,17 +166,12 @@
 			inset 0 0 0 2px color-mix(in srgb, var(--g-c) 75%, transparent),
 			inset 0 0 28px color-mix(in srgb, var(--g-c) 30%, transparent);
 	}
-	/* beim Verlauf liefert .fluss die Fläche, .tint nur den Rand */
+	/* beim Verlauf liefert VerlaufFlaeche die Farbe, .tint nur den Rand */
+	.tint.randlos {
+		box-shadow: none;
+	}
 	.tint.zart {
 		background: none;
-	}
-	/* zwei Musterlängen von je 150 % der Kachel, verschoben wird um genau eine */
-	.fluss {
-		width: 300%;
-		opacity: 0.42;
-		background: linear-gradient(90deg, var(--g-c), var(--g-c2) 25%, var(--g-c) 50%, var(--g-c2) 75%, var(--g-c));
-		transform: translateX(-50%);
-		will-change: transform;
 	}
 	.big {
 		font-weight: 650;
