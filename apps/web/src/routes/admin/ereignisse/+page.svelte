@@ -35,7 +35,7 @@
 	function open(r: EventRule) {
 		const k = structuredClone($state.snapshot(r) as EventRule);
 		// ältere Regeln kennen nur „blinken“
-		edit = { ...k, effekt: effektVon(k), farbeVerlauf: k.farbeVerlauf || 'tuerkis', effektDauer: k.effektDauer ?? 3, effektPause: k.effektPause ?? 4, verlaufStaerke: k.verlaufStaerke ?? 42, verlaufBreite: k.verlaufBreite ?? 150, verlaufRichtung: k.verlaufRichtung ?? 'quer', farbRand: k.farbRand !== false, verlaufWeich: k.verlaufWeich ?? 40 };
+		edit = { ...k, effekt: effektVon(k), farbeVerlauf: k.farbeVerlauf || 'tuerkis', effektDauer: k.effektDauer ?? 3, effektPause: k.effektPause ?? 4, verlaufStaerke: k.verlaufStaerke ?? 42, verlaufBreite: k.verlaufBreite ?? 150, verlaufRichtung: k.verlaufRichtung ?? 'quer', farbRand: k.farbRand !== false, verlaufWeich: k.verlaufWeich ?? 40, rahmen: k.rahmen !== false, schliessText: k.schliessText ?? '' };
 		queueMicrotask(() => editEl?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 	}
 	async function save() {
@@ -177,17 +177,19 @@
 					</div>
 				{/if}
 				<label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="h-5 w-5 rounded border-white/30 bg-white/5 text-glow" bind:checked={edit.farbRand} /> {tr('Farbiger Rand')}</label>
+				<label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="h-5 w-5 rounded border-white/30 bg-white/5 text-glow" bind:checked={edit.rahmen} /> {tr('Feine Linie und Schein um die Karte')}</label>
 				{#if edit.farbRand === false}
 					<label class="grid gap-1 sm:max-w-[380px]"><span class="flex justify-between"><span>{tr('Weiche Kanten')}</span><span class="text-muted">{edit.verlaufWeich} %</span></span><input type="range" min="0" max="100" step="5" class="accent-glow" bind:value={edit.verlaufWeich} /></label>
 				{/if}
-				<div class="relative isolate mt-2 w-full max-w-[380px] overflow-hidden rounded-2xl border border-white/15 bg-[#1c1938] px-5 py-4" aria-label={tr('Vorschau')} role="img">
+				<div class="relative isolate mt-2 w-full max-w-[380px] overflow-hidden rounded-2xl border {edit.rahmen === false ? 'border-transparent' : 'border-white/15'} bg-[#1c1938] px-5 py-4" aria-label={tr('Vorschau')} role="img">
 					<EreignisFlaeche e={edit} />
 					<span class="block truncate text-[18px] font-semibold" style="color:#fff">{edit.title || edit.name || tr('Vorschau')}</span>
-					<span class="block text-[12px]" style="color:rgba(255,255,255,.65)">{tr('Vorschau')}</span>
+					<span class="block text-[12px]" style="color:rgba(255,255,255,.65)">{edit.schliessText || (edit.level === 'popup' ? tr('Schließen') : tr('antippen zum Schließen'))}</span>
 				</div>
 			</div>
 			<label class="grid gap-1 text-sm">{tr('Überschrift')}<input class={FIELD} bind:value={edit.title} placeholder={tr('z. B. Es klingelt')} /></label>
 			<label class="grid gap-1 text-sm"><span>{tr('Text (optional ·')} <code>{tr('{{name}}')}</code> {tr('= Name des Geräts,')} <code>{tr('{{zustand}}')}</code> {tr('= neuer Zustand)')}</span><input class={FIELD} bind:value={edit.text} /></label>
+			<label class="grid gap-1 text-sm">{edit.level === 'popup' ? tr('Text auf dem Schließen-Knopf (optional)') : tr('Text statt „antippen zum Schließen“ (optional)')}<input class={FIELD} maxlength="40" bind:value={edit.schliessText} placeholder={edit.level === 'popup' ? tr('Schließen') : tr('antippen zum Schließen')} /></label>
 			{#if edit.level === 'popup'}
 				<div class="grid gap-1 text-sm">{tr('Kamerabild (optional)')}<EntityPicker value={edit.camera} domains={['camera']} onpick={(id) => edit && (edit.camera = id)} /></div>
 			{/if}

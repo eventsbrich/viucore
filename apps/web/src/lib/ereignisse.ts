@@ -32,6 +32,8 @@ export interface EventRule {
 	verlaufRichtung?: string; // quer, schraeg, hoch
 	farbRand?: boolean; // farbiger Rand (fehlt = ja)
 	verlaufWeich?: number; // weiche Kanten in %, nur ohne farbigen Rand
+	rahmen?: boolean; // feine Linie und farbiger Schein um die Karte (fehlt = ja)
+	schliessText?: string; // eigener Text statt „Schließen“ bzw. „antippen zum Schließen“ ('' = Standard)
 	sound: boolean;
 	wake: boolean; // Bildschirm einschalten
 	quietFrom: string; // HH:MM – in dieser Zeit nichts zeigen (leer = nie still)
@@ -65,6 +67,8 @@ export interface EventShow {
 	verlaufRichtung?: string; // quer, schraeg, hoch
 	farbRand?: boolean; // farbiger Rand (fehlt = ja)
 	verlaufWeich?: number; // weiche Kanten in %, nur ohne farbigen Rand
+	rahmen?: boolean; // feine Linie und farbiger Schein um die Karte (fehlt = ja)
+	schliessText?: string; // eigener Text statt „Schließen“ bzw. „antippen zum Schließen“ ('' = Standard)
 }
 
 /** Effekt einer Regel, auch für ältere mit nur „blinken“ */
@@ -169,6 +173,8 @@ export const blankRule = (): EventRule => ({
 	verlaufRichtung: 'quer',
 	farbRand: true,
 	verlaufWeich: 40,
+	rahmen: true,
+	schliessText: '',
 	sound: true,
 	wake: true,
 	quietFrom: '',

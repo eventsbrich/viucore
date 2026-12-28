@@ -83,7 +83,7 @@
 {#if popup}
 	{@const p = popup}
 	<div transition:fade={{ duration: 200 }} class="fixed inset-0 z-40 grid place-items-center bg-black/70 p-8" role="alertdialog" aria-modal="true" aria-labelledby="ev-title">
-		<div class="evpop relative isolate flex max-h-full w-full max-w-[900px] flex-col overflow-hidden rounded-[2rem]" style="--ev-c:{farbe(p)}">
+		<div class="evpop relative isolate flex max-h-full w-full max-w-[900px] flex-col overflow-hidden rounded-[2rem]" class:ohnerahmen={p.rahmen === false} style="--ev-c:{farbe(p)}">
 			<EreignisFlaeche e={p} vorn />
 			{#if p.camera}
 				<div class="relative aspect-video w-full bg-black">
@@ -97,8 +97,8 @@
 					<h2 id="ev-title" class="mt-2 text-[44px] leading-tight font-semibold text-balance text-white">{p.title}</h2>
 					{#if p.text}<p class="mt-2 text-[22px] text-white/80">{p.text}</p>{/if}
 				</div>
-				<button class="evbtn min-h-16 shrink-0 rounded-2xl px-8 text-[20px] font-semibold" onclick={() => close(p.id)}>
-					{tr('Schließen')}{#if p.seconds && left}<span class="ml-2 font-mono text-[16px] opacity-60">{left}</span>{/if}
+				<button class="evbtn min-h-16 max-w-[45%] shrink-0 rounded-2xl px-8 text-[20px] font-semibold" onclick={() => close(p.id)}>
+					{p.schliessText || tr('Schließen')}{#if p.seconds && left}<span class="ml-2 font-mono text-[16px] opacity-60">{left}</span>{/if}
 				</button>
 			</div>
 		</div>
@@ -107,13 +107,13 @@
 
 <div class="pointer-events-none fixed top-5 right-5 z-30 flex w-[380px] flex-col gap-3" aria-live="polite">
 	{#each notes as n (n.id)}
-		<button in:fly={{ x: 60, duration: 300 }} out:fade={{ duration: 200 }} class="evnote pointer-events-auto relative isolate flex min-h-16 items-start gap-3 overflow-hidden rounded-2xl px-5 py-4 text-left" style="--ev-c:{farbe(n)}" onclick={() => close(n.id)} aria-label={tr('{p0} – antippen zum Schließen', { p0: n.title })}>
+		<button in:fly={{ x: 60, duration: 300 }} out:fade={{ duration: 200 }} class="evnote pointer-events-auto relative isolate flex min-h-16 items-start gap-3 overflow-hidden rounded-2xl px-5 py-4 text-left" class:ohnerahmen={n.rahmen === false} style="--ev-c:{farbe(n)}" onclick={() => close(n.id)} aria-label={tr('{p0} – antippen zum Schließen', { p0: n.title })}>
 			<EreignisFlaeche e={n} />
 			<span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style="background:var(--ev-c)" aria-hidden="true"></span>
 			<span class="min-w-0 flex-1">
 				<span class="block text-[18px] font-semibold text-white">{n.title}</span>
 				{#if n.text}<span class="block text-[15px] text-white/75">{n.text}</span>{/if}
-				<span class="block text-[12px] text-white/50">{time(n.at)} {tr('Uhr · antippen zum Schließen')}</span>
+				<span class="block text-[12px] text-white/50">{time(n.at)} {n.schliessText ? `${tr('Uhr')} · ${n.schliessText}` : tr('Uhr · antippen zum Schließen')}</span>
 			</span>
 		</button>
 	{/each}
@@ -137,6 +137,12 @@
 	.evnote {
 		background: linear-gradient(180deg, rgba(36, 32, 72, 0.94), rgba(20, 18, 44, 0.94));
 		border: 1px solid rgba(255, 255, 255, 0.14);
+		box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.7);
+	}
+	/* Rahmen aus: keine Linie, kein farbiger Schein, nur der dunkle Schatten */
+	.ohnerahmen {
+		border-color: transparent;
+		background-clip: border-box;
 		box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.7);
 	}
 	.live {

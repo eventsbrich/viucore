@@ -58,6 +58,8 @@ export function cleanRule(r: Partial<EventRule>): EventRule {
 		verlaufRichtung: ['quer', 'schraeg', 'hoch'].includes(String(r.verlaufRichtung)) ? String(r.verlaufRichtung) : 'quer',
 		farbRand: r.farbRand !== false,
 		verlaufWeich: Math.max(0, Math.min(100, Number(r.verlaufWeich ?? 40) || 0)),
+		rahmen: r.rahmen !== false,
+		schliessText: String(r.schliessText ?? '').trim().slice(0, 40),
 		sound: !!r.sound,
 		wake: !!r.wake,
 		quietFrom: TIME.test(String(r.quietFrom)) ? String(r.quietFrom) : '',
@@ -113,7 +115,9 @@ export function dispatch(rule: EventRule, state = '', test = false) {
 		verlaufBreite: rule.verlaufBreite,
 		verlaufRichtung: rule.verlaufRichtung,
 		farbRand: rule.farbRand !== false,
-		verlaufWeich: rule.verlaufWeich
+		verlaufWeich: rule.verlaufWeich,
+		rahmen: rule.rahmen !== false,
+		schliessText: fillText(rule.schliessText ?? '', v)
 	};
 	const targets = listDevices().filter((d) => d.status === 'active' && (!rule.tablets.length || rule.tablets.includes(d.id)));
 	for (const d of targets) {
