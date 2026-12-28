@@ -100,4 +100,14 @@
 			inset 0 1px 0 rgba(255, 255, 255, calc(0.12 * var(--wd-d))),
 			0 0 22px -6px rgba(255, 184, 120, 0.55);
 	}
+	/* Rahmen im Editor abgeschaltet: auch die innere Fläche weg (heute/morgen bleibt an der orangen Schrift erkennbar) */
+	:global(.wd-ohne-kachel) .row {
+		background: none;
+		border-color: transparent;
+		box-shadow: none;
+	}
+	:global(.wd-ohne-linie) .row:not(.hot) {
+		border-color: transparent;
+		box-shadow: none;
+	}
 </style>
