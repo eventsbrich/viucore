@@ -44,6 +44,10 @@ export const ACCENTS: Record<string, string> = {
 };
 /** Palettenname oder fertiger Farbwert (#rrggbb, z. B. die Knopffarbe der Seite) */
 export const akzent = (c: string, sonst: string): string => ACCENTS[c] ?? (/^#[0-9a-f]{6}$/i.test(c) ? c : sonst);
+/** Zweite Farbe eines Verlaufs, auch „transparent“ (die Fläche blendet dann zum Hintergrund aus) */
+export const verlaufFarbe = (c?: string): string => (c === 'transparent' ? 'transparent' : (ACCENTS[c ?? ''] ?? ACCENTS.tuerkis));
+/** Schachbrett als Farbfeld für „Transparent“ */
+export const SCHACHBRETT = 'repeating-conic-gradient(#8b8fa3 0 25%, #e6e8f0 0 50%) 50% / 12px 12px';
 export const ACCENT_OPTIONS = [
 	{ value: 'bernstein', label: 'Bernstein' },
 	{ value: 'rot', label: 'Rot' },

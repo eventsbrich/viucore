@@ -5,7 +5,7 @@ import { ha } from './ha';
 import { log } from './log';
 import { listDevices, sendToDevice } from './devices';
 import { getPage } from './db';
-import { blankRule, fillText, inQuiet, matches, type EventRule, type EventShow } from '#lib/ereignisse.ts';
+import { effektVon, blankRule, fillText, inQuiet, matches, type EventRule, type EventShow } from '#lib/ereignisse.ts';
 
 const KEY = 'ereignisse';
 export const listRules = (): EventRule[] => getSetting<EventRule[]>(KEY, []).map((r) => ({ ...blankRule(), ...r }));
@@ -30,6 +30,8 @@ export function cleanRule(r: Partial<EventRule>): EventRule {
 	if (op === 'wird' && !value) throw new Error('Bitte den Zustand angeben, z. B. „on“.');
 	if ((op === 'unter' || op === 'ueber') && !Number.isFinite(Number(value.replace(',', '.')))) throw new Error('Bitte eine Zahl als Schwelle angeben.');
 	const level = r.level === 'hinweis' ? 'hinweis' : 'popup';
+	const art = effektVon(r);
+	const effekt = art === 'blinken' || art === 'verlauf' ? art : '';
 	const camera = level === 'popup' && /^camera\.[a-z0-9_]+$/.test(String(r.camera ?? '')) ? String(r.camera) : '';
 	return {
 		id: r.id || randomUUID(),
@@ -46,7 +48,11 @@ export function cleanRule(r: Partial<EventRule>): EventRule {
 		tablets: [...new Set((r.tablets ?? []).map(String))],
 		seiten: [...new Set((r.seiten ?? []).map(String))].filter((s) => !!getPage(s)),
 		farbe: /^[a-z]{2,12}$/.test(String(r.farbe ?? '')) ? String(r.farbe) : '',
-		blinken: !!r.blinken,
+		blinken: effekt === 'blinken',
+		effekt,
+		farbeVerlauf: /^[a-z]{2,12}$/.test(String(r.farbeVerlauf ?? '')) ? String(r.farbeVerlauf) : 'tuerkis',
+		effektDauer: Math.max(1, Math.min(20, Number(r.effektDauer ?? 3) || 3)),
+		effektPause: Math.max(0, Math.min(60, Number(r.effektPause ?? 4) || 0)),
 		sound: !!r.sound,
 		wake: !!r.wake,
 		quietFrom: TIME.test(String(r.quietFrom)) ? String(r.quietFrom) : '',
@@ -93,7 +99,11 @@ export function dispatch(rule: EventRule, state = '', test = false) {
 		wake: rule.wake,
 		seiten: rule.seiten ?? [],
 		farbe: rule.farbe ?? '',
-		blinken: !!rule.blinken
+		blinken: !!rule.blinken,
+		effekt: effektVon(rule),
+		farbeVerlauf: rule.farbeVerlauf,
+		effektDauer: rule.effektDauer,
+		effektPause: rule.effektPause
 	};
 	const targets = listDevices().filter((d) => d.status === 'active' && (!rule.tablets.length || rule.tablets.includes(d.id)));
 	for (const d of targets) {

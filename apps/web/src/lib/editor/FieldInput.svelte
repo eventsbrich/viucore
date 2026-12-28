@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import { ACCENTS, ICONS } from '#lib/widgets/util.ts';
+	import { SCHACHBRETT, ACCENTS, ICONS } from '#lib/widgets/util.ts';
 	type Opt = { value: string; label: string };
 	export type Control = 'switch' | 'color' | 'icon' | 'segment' | 'chips' | 'select';
 
@@ -7,7 +7,7 @@
 	export function controlFor(options: Opt[]): Control {
 		const vals = options.map((o) => o.value);
 		if (vals.length === 2 && vals.includes('ja') && vals.includes('nein')) return 'switch';
-		if (vals.filter((v) => v !== '').every((v) => v in ACCENTS)) return 'color';
+		if (vals.filter((v) => v !== '').every((v) => v in ACCENTS || v === 'transparent')) return 'color';
 		if (vals.filter((v) => v in ICONS).length >= 6) return 'icon';
 		const chars = options.reduce((n, o) => n + o.label.length, 0);
 		// Knopfreihe nur, wenn jede Beschriftung in ihre Spalte passt (sonst wird sie abgeschnitten)
@@ -51,7 +51,7 @@
 						title={tr(o.label ?? '')}
 						onclick={() => onchange(o.value)}
 						class="grid h-9 w-9 place-items-center rounded-full transition-transform hover:scale-110"
-						style="background:{o.value ? `radial-gradient(circle at 35% 30%, color-mix(in srgb, ${ACCENTS[o.value]}, #fff 35%), ${ACCENTS[o.value]} 70%)` : 'conic-gradient(#ff8a8a,#ffb878,#8ff0c4,#7ee8f0,#9db8ff,#c9a7ff,#ff8a8a)'};box-shadow:{value === o.value ? `0 0 0 2px #15142a, 0 0 0 4px ${ACCENTS[o.value] ?? '#fff'}` : '0 2px 6px rgba(0,0,0,.4)'}"
+						style="background:{o.value === 'transparent' ? SCHACHBRETT : o.value ? `radial-gradient(circle at 35% 30%, color-mix(in srgb, ${ACCENTS[o.value]}, #fff 35%), ${ACCENTS[o.value]} 70%)` : 'conic-gradient(#ff8a8a,#ffb878,#8ff0c4,#7ee8f0,#9db8ff,#c9a7ff,#ff8a8a)'};box-shadow:{value === o.value ? `0 0 0 2px #15142a, 0 0 0 4px ${ACCENTS[o.value] ?? '#fff'}` : '0 2px 6px rgba(0,0,0,.4)'}"
 					>
 						{#if value === o.value}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a1206" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>{/if}
 					</button>

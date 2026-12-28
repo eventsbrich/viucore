@@ -1,4 +1,5 @@
 import { t as tr } from '#lib/i18n.svelte.ts';
+import type { EffektArt } from '#lib/effekt.ts';
 // Ereignisse – wenn in Home Assistant etwas passiert, erscheint es auf den Tablets:
 // dringend als großes Popup (z. B. Türklingel mit Kamerabild), sonst als ruhiger Hinweis am Rand (Waschmaschine fertig).
 // Reine Logik ohne Server-Abhängigkeiten.
@@ -22,6 +23,10 @@ export interface EventRule {
 	seiten?: string[]; // nur auf diesen Seiten zeigen (leer = auf jeder Seite)
 	farbe?: string; // Akzentfarbe (ACCENTS-Schlüssel, '' = Standard)
 	blinken?: boolean; // Hinweis/Popup pulsiert, bis es weg ist
+	effekt?: EffektArt; // fehlt bei älteren Regeln: dann entscheidet blinken
+	farbeVerlauf?: string; // zweite Farbe beim Verlauf (ACCENTS-Schlüssel)
+	effektDauer?: number; // Sekunden für einen Durchgang
+	effektPause?: number; // Sekunden Ruhe danach
 	sound: boolean;
 	wake: boolean; // Bildschirm einschalten
 	quietFrom: string; // HH:MM – in dieser Zeit nichts zeigen (leer = nie still)
@@ -46,7 +51,14 @@ export interface EventShow {
 	seiten?: string[]; // nur zeigen, wenn das Tablet gerade eine dieser Seiten zeigt (leer/fehlt = immer)
 	farbe?: string;
 	blinken?: boolean;
+	effekt?: EffektArt;
+	farbeVerlauf?: string;
+	effektDauer?: number;
+	effektPause?: number;
 }
+
+/** Effekt einer Regel, auch für ältere mit nur „blinken“ */
+export const effektVon = (r: Pick<EventRule, 'effekt' | 'blinken'>): EffektArt => r.effekt ?? (r.blinken ? 'blinken' : '');
 
 export const OPS: { value: Op; label: string }[] = [
 	{ value: 'wird', label: 'wird zu' },
@@ -138,6 +150,10 @@ export const blankRule = (): EventRule => ({
 	seiten: [],
 	farbe: '',
 	blinken: false,
+	effekt: '',
+	farbeVerlauf: 'tuerkis',
+	effektDauer: 3,
+	effektPause: 4,
 	sound: true,
 	wake: true,
 	quietFrom: '',

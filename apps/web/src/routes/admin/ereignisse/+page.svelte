@@ -8,8 +8,11 @@
 	import EntityPicker from '#lib/editor/EntityPicker.svelte';
 	import ZustandWahl from '#lib/editor/ZustandWahl.svelte';
 	import { PANEL, BTN, BTN_PRIMARY, BTN_DANGER, FIELD, SELECT, HINT } from '#lib/admin/ui.ts';
-	import { OPS, TEMPLATES, blankRule, stateHints, type EventRule } from '#lib/ereignisse.ts';
-	import { ACCENTS } from '#lib/widgets/util.ts';
+	import { OPS, TEMPLATES, blankRule, effektVon, stateHints, type EventRule } from '#lib/ereignisse.ts';
+	import { ACCENTS, SCHACHBRETT, verlaufFarbe } from '#lib/widgets/util.ts';
+	import EreignisFlaeche from '#lib/EreignisFlaeche.svelte';
+	import type { EffektArt } from '#lib/effekt.ts';
+	const EFFEKTE: [EffektArt, string][] = [['', 'Keiner'], ['blinken', 'Blinken'], ['verlauf', 'Farbverlauf']];
 	const FARBEN: [string, string][] = [['', 'Standard'], ['rot', 'Rot'], ['orange', 'Orange'], ['bernstein', 'Bernstein'], ['gelb', 'Gelb'], ['gruen', 'Grün'], ['tuerkis', 'Türkis'], ['blau', 'Blau'], ['lila', 'Lila']];
 
 	let { data, form }: PageProps = $props();
@@ -30,7 +33,9 @@
 	let edit = $state<EventRule | null>(null);
 	let editEl = $state<HTMLElement | null>(null);
 	function open(r: EventRule) {
-		edit = structuredClone($state.snapshot(r) as EventRule);
+		const k = structuredClone($state.snapshot(r) as EventRule);
+		// ältere Regeln kennen nur „blinken“
+		edit = { ...k, effekt: effektVon(k), farbeVerlauf: k.farbeVerlauf || 'tuerkis', effektDauer: k.effektDauer ?? 3, effektPause: k.effektPause ?? 4 };
 		queueMicrotask(() => editEl?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 	}
 	async function save() {
@@ -139,7 +144,33 @@
 						</button>
 					{/each}
 				</div>
-				<label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="h-5 w-5 rounded border-white/30 bg-white/5 text-glow" bind:checked={edit.blinken} /> {tr('Blinken, bis es weg ist (wie beim Gerätestatus „fertig“)')}</label>
+				<span class="mt-2">{tr('Effekt, bis es weg ist')}</span>
+				<div class="grid grid-cols-3 gap-1 rounded-xl bg-black/20 p-1" role="group" aria-label={tr('Effekt, bis es weg ist')}>
+					{#each EFFEKTE as [k, l] (k)}
+						<button type="button" class="min-h-11 rounded-lg {edit.effekt === k ? 'bg-white/15 font-medium' : 'text-white/70'}" aria-pressed={edit.effekt === k} onclick={() => edit && (edit.effekt = k)}>{tr(l)}</button>
+					{/each}
+				</div>
+				{#if edit.effekt === 'verlauf'}
+					<span class="mt-2">{tr('Zweite Farbe im Verlauf')}</span>
+					<div class="flex flex-wrap gap-2" role="group" aria-label={tr('Zweite Farbe im Verlauf')}>
+						{#each [['transparent', 'Transparent'], ...FARBEN.slice(1)] as [k, l] (k)}
+							<button type="button" class="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm {edit.farbeVerlauf === k ? 'bg-white/20 ring-2 ring-white/60' : 'bg-white/10'}" aria-pressed={edit.farbeVerlauf === k} onclick={() => edit && (edit.farbeVerlauf = k)}>
+								<span class="h-4 w-4 rounded-full" style="background:{k === 'transparent' ? SCHACHBRETT : ACCENTS[k]}"></span>{tr(l)}
+							</button>
+						{/each}
+					</div>
+				{/if}
+				{#if edit.effekt}
+					<div class="mt-2 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+						<label class="grid gap-1"><span class="flex justify-between"><span>{tr('Dauer eines Durchgangs')}</span><span class="text-muted">{edit.effektDauer} s</span></span><input type="range" min="1" max="20" step="0.5" class="accent-glow" bind:value={edit.effektDauer} /></label>
+						<label class="grid gap-1"><span class="flex justify-between"><span>{tr('Pause danach')}</span><span class="text-muted">{edit.effektPause} s</span></span><input type="range" min="0" max="60" step="1" class="accent-glow" bind:value={edit.effektPause} /></label>
+					</div>
+				{/if}
+				<div class="relative isolate mt-2 w-full max-w-[380px] overflow-hidden rounded-2xl border border-white/15 bg-[#1c1938] px-5 py-4" aria-label={tr('Vorschau')} role="img">
+					<EreignisFlaeche farbe={(edit.farbe && ACCENTS[edit.farbe]) || 'var(--color-glow)'} farbe2={verlaufFarbe(edit.farbeVerlauf)} art={edit.effekt} dauer={edit.effektDauer} pause={edit.effektPause} />
+					<span class="block truncate text-[18px] font-semibold" style="color:#fff">{edit.title || edit.name || tr('Vorschau')}</span>
+					<span class="block text-[12px]" style="color:rgba(255,255,255,.65)">{tr('Vorschau')}</span>
+				</div>
 			</div>
 			<label class="grid gap-1 text-sm">{tr('Überschrift')}<input class={FIELD} bind:value={edit.title} placeholder={tr('z. B. Es klingelt')} /></label>
 			<label class="grid gap-1 text-sm"><span>{tr('Text (optional ·')} <code>{tr('{{name}}')}</code> {tr('= Name des Geräts,')} <code>{tr('{{zustand}}')}</code> {tr('= neuer Zustand)')}</span><input class={FIELD} bind:value={edit.text} /></label>

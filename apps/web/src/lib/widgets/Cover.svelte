@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t as tr } from '#lib/i18n.svelte.ts';
 	// Rollo – Stil wählbar: Fenster mit fahrendem Behang (3D-Rahmen, Lamellen, Himmel nach Tageszeit),
-	// Kachel mit Positionsregler, kompakte Zeile oder schlicht ohne Bild (nur Name, Zustand, Knöpfe)
+	// Kachel mit Positionsregler, kompakte Zeile (mit oder ohne Bild) oder schlicht ohne Bild (nur Name, Zustand, Knöpfe)
 	import { useLive } from '#lib/live.svelte.ts';
 	import DynIcon from '#lib/DynIcon.svelte';
 	import { ui } from '#lib/ui-current.ts';
@@ -93,11 +93,13 @@
 		</div>
 		<div class="grid grid-cols-3 gap-2">{@render buttons(0)}</div>
 	</div>
-{:else if style === 'kompakt'}
+{:else if style === 'kompakt' || style === 'kompaktohne'}
 	<div class="flex h-full w-full items-center gap-3 px-4 {CARD}">
-		<span class="mini relative h-10 w-8 shrink-0 overflow-hidden rounded-md" style="background:{sky}" aria-hidden="true">
-			<span class="slats absolute inset-x-0 top-0 transition-[height] duration-700" style="height:{closed}%"></span>
-		</span>
+		{#if style === 'kompakt'}
+			<span class="mini relative h-10 w-8 shrink-0 overflow-hidden rounded-md" style="background:{sky}" aria-hidden="true">
+				<span class="slats absolute inset-x-0 top-0 transition-[height] duration-700" style="height:{closed}%"></span>
+			</span>
+		{/if}
 		<div class="min-w-0 flex-1">
 			<div class="wd-label truncate text-[16px] leading-tight">{label}</div>
 			<div class="text-[13px] wd-sub">{stateTxt}</div>

@@ -498,7 +498,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		fields: [
 			{ key: 'entity', label: 'Rollo oder Rollo-Gruppe', kind: 'entity', domains: ['cover', 'gruppe'] },
 			{ key: 'name', label: 'Anzeigename', kind: 'text' },
-			{ key: 'look', label: 'Stil', kind: 'select', options: opt(['', 'Wie im Design'], ['fenster', 'Fenster'], ['kachel', 'Kachel'], ['kompakt', 'Kompakt'], ['ohnebild', 'Ohne Bild']) }
+			{ key: 'look', label: 'Stil', kind: 'select', options: opt(['', 'Wie im Design'], ['fenster', 'Fenster'], ['kachel', 'Kachel'], ['kompakt', 'Kompakt'], ['ohnebild', 'Ohne Bild'], ['kompaktohne', 'Kompakt ohne Bild']) }
 		],
 		component: Cover
 	},
@@ -646,7 +646,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
 			{ key: 'farbeLaeuft', label: 'Farbe, wenn es läuft', kind: 'select', options: opt(['', 'Keine'], ['orange', 'Orange'], ['bernstein', 'Bernstein'], ['gelb', 'Gelb'], ['blau', 'Blau'], ['tuerkis', 'Türkis'], ['lila', 'Lila']) },
 			{ key: 'farbeFertig', label: 'Farbe, wenn fertig', kind: 'select', options: opt(['', 'Keine'], ['gruen', 'Grün'], ['tuerkis', 'Türkis'], ['blau', 'Blau'], ['gelb', 'Gelb'], ['lila', 'Lila'], ['rot', 'Rot']) },
 			{ key: 'blinken', label: 'Effekt, wenn fertig', kind: 'select', options: opt(['ja', 'Blinken'], ['verlauf', 'Farbverlauf'], ['nein', 'Keiner']) },
-			{ key: 'farbeVerlauf', label: 'Zweite Farbe im Verlauf', kind: 'select', options: opt(['tuerkis', 'Türkis'], ['gruen', 'Grün'], ['blau', 'Blau'], ['lila', 'Lila'], ['gelb', 'Gelb'], ['orange', 'Orange'], ['rot', 'Rot']), show: (p) => p.blinken === 'verlauf' },
+			{ key: 'farbeVerlauf', label: 'Zweite Farbe im Verlauf', kind: 'select', options: opt(['transparent', 'Transparent'], ['tuerkis', 'Türkis'], ['gruen', 'Grün'], ['blau', 'Blau'], ['lila', 'Lila'], ['gelb', 'Gelb'], ['orange', 'Orange'], ['rot', 'Rot']), show: (p) => p.blinken === 'verlauf' },
 			{ key: 'blinkDauer', label: 'Dauer eines Durchgangs', kind: 'range', min: 1, max: 20, step: 0.5, unit: 's', def: 3, show: (p) => p.blinken !== 'nein' },
 			{ key: 'blinkPause', label: 'Pause danach', kind: 'range', min: 0, max: 60, step: 1, unit: 's', def: 4, show: (p) => p.blinken !== 'nein' }
 		],

@@ -2,7 +2,8 @@
 	import { t as tr, gebiet } from '#lib/i18n.svelte.ts';
 	// Gerätestatus: Waschmaschine & Co. aus dem Geräte-Wächter – Fortschrittsring, Restzeit, Leistung
 	import { onMount } from 'svelte';
-	import { ACCENTS, CARD } from './util';
+	import { ACCENTS, CARD, verlaufFarbe } from './util';
+	import { effekt } from '#lib/effekt.ts';
 	import { dauerText, typInfo, uhrzeit, type GeraetLive } from '#lib/geraete.ts';
 
 	let {
@@ -65,33 +66,6 @@
 		const c = fertig ? ACCENTS[farbeFertig] : laeuft ? ACCENTS[farbeLaeuft] : undefined;
 		return c ? { c, blink: fertig && blinken !== 'nein' && blinken !== 'verlauf', verlauf: fertig && blinken === 'verlauf' } : null;
 	});
-	/** Effekt mit Pause, nur über opacity bzw. transform (flüssig auf Tablets). Läuft weiter, solange sich die Werte nicht ändern. */
-	type Effekt = { art: 'blinken' | 'verlauf' | ''; dauer: number; pause: number };
-	function effekt(node: HTMLElement, start: Effekt) {
-		let lauf: Animation | undefined;
-		let alt = '';
-		const update = (e: Effekt) => {
-			const neu = JSON.stringify(e);
-			if (neu === alt) return;
-			alt = neu;
-			lauf?.cancel();
-			lauf = undefined;
-			if (!e.art) return;
-			const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
-			const dauer = Math.max(ruhig ? 3 : 1, Math.min(20, Number(e.dauer) || 3));
-			const pause = Math.max(0, Math.min(60, Number(e.pause) || 0));
-			const gesamt = dauer + pause;
-			const easing = 'ease-in-out';
-			const bilder: Keyframe[] =
-				e.art === 'blinken'
-					? [{ opacity: 1, offset: 0, easing }, { opacity: 0.2, offset: dauer / 2 / gesamt, easing }, { opacity: 1, offset: dauer / gesamt }, { opacity: 1, offset: 1 }]
-					: // genau eine Musterlänge weiter: Anfang und Ende sehen gleich aus, kein Sprung
-						[{ transform: 'translateX(-50%)', offset: 0, easing: pause ? easing : 'linear' }, { transform: 'translateX(0)', offset: dauer / gesamt }, { transform: 'translateX(0)', offset: 1 }];
-			lauf = node.animate(bilder, { duration: gesamt * 1000, iterations: Infinity });
-		};
-		update(start);
-		return { update, destroy: () => lauf?.cancel() };
-	}
 	let ringSize = $derived(Math.max(72, Math.min(170, h - 40, w * 0.3)));
 	const SICHER = { lernt: tr('lernt noch'), mittel: '', gut: '' };
 	const watt = (v: number | null) => (v == null ? '–' : v >= 1000 ? (v / 1000).toLocaleString(gebiet(), { maximumFractionDigits: 1 }) + ' kW' : Math.round(v) + ' W');
@@ -121,7 +95,7 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 	<div class="relative isolate flex h-full w-full flex-col gap-3 overflow-hidden p-4 {CARD} {anyDone ? 'cursor-pointer' : ''}" style={tint ? `--g-c:${tint.c}` : ''} onclick={quittieren} title={anyDone ? tr('Antippen: als erledigt markieren') : undefined}>
 		{#if tint}<span class="tint pointer-events-none absolute inset-0 -z-10" class:zart={tint.verlauf} use:effekt={{ art: tint.blink ? 'blinken' : '', dauer: blinkDauer, pause: blinkPause }} aria-hidden="true"></span>{/if}
-		{#if tint?.verlauf}<span class="fluss pointer-events-none absolute inset-y-0 left-0 -z-10" style="--g-c2:{ACCENTS[farbeVerlauf] ?? ACCENTS.tuerkis}" use:effekt={{ art: 'verlauf', dauer: blinkDauer, pause: blinkPause }} aria-hidden="true"></span>{/if}
+		{#if tint?.verlauf}<span class="fluss pointer-events-none absolute inset-y-0 left-0 -z-10" style="--g-c2:{verlaufFarbe(farbeVerlauf)}" use:effekt={{ art: 'verlauf', dauer: blinkDauer, pause: blinkPause }} aria-hidden="true"></span>{/if}
 		{#if title && !big}<div class="wd-eyebrow truncate">{title}</div>{/if}
 		{#if failed && !all}
 			<p class="wd-sub m-auto text-center text-[15px]">{tr('Gerätestatus nicht erreichbar')}</p>

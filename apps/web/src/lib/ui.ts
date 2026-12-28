@@ -1,7 +1,7 @@
 // Darstellungs-Vorlieben, die alle Seiten teilen: Symbolset und Stil der Bedienelemente (aus Verwaltung → Design)
 export type IconSet = 'linien' | 'fein' | 'kraeftig' | 'tabler' | 'phosphor' | 'gefuellt' | 'duoton';
 export type ToggleLook = 'kugel' | 'flach' | 'kachel' | 'schalter' | 'taster' | 'wippe' | 'ring' | 'pille';
-export type CoverLook = 'fenster' | 'kachel' | 'kompakt' | 'ohnebild';
+export type CoverLook = 'fenster' | 'kachel' | 'kompakt' | 'ohnebild' | 'kompaktohne';
 export type Theme = 'dunkel' | 'hell' | 'auto';
 
 export interface UiPrefs {
@@ -41,5 +41,6 @@ export const COVER_LOOKS: { value: CoverLook; label: string }[] = [
 	{ value: 'fenster', label: 'Fenster' },
 	{ value: 'kachel', label: 'Kachel' },
 	{ value: 'kompakt', label: 'Kompakt' },
-	{ value: 'ohnebild', label: 'Ohne Bild' }
+	{ value: 'ohnebild', label: 'Ohne Bild' },
+	{ value: 'kompaktohne', label: 'Kompakt ohne Bild' }
 ];
