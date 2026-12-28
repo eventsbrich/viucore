@@ -417,6 +417,7 @@ export const EN_ADMIN3: Record<string, string> = {
 	"Wie beim Saugroboter": "Like the robot vacuum",
 	"Hoch": "Up",
 	"Runter": "Down",
+	"Weiche Kanten": "Soft edges",
 	"Farbiger Rand": "Coloured border",
 	"Wie „Rahmen“": "Same as “Frame”",
 	"Stärke des Verlaufs": "Gradient strength",

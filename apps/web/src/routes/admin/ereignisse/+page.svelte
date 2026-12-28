@@ -35,7 +35,7 @@
 	function open(r: EventRule) {
 		const k = structuredClone($state.snapshot(r) as EventRule);
 		// ältere Regeln kennen nur „blinken“
-		edit = { ...k, effekt: effektVon(k), farbeVerlauf: k.farbeVerlauf || 'tuerkis', effektDauer: k.effektDauer ?? 3, effektPause: k.effektPause ?? 4, verlaufStaerke: k.verlaufStaerke ?? 42, verlaufBreite: k.verlaufBreite ?? 150, verlaufRichtung: k.verlaufRichtung ?? 'quer', farbRand: k.farbRand !== false };
+		edit = { ...k, effekt: effektVon(k), farbeVerlauf: k.farbeVerlauf || 'tuerkis', effektDauer: k.effektDauer ?? 3, effektPause: k.effektPause ?? 4, verlaufStaerke: k.verlaufStaerke ?? 42, verlaufBreite: k.verlaufBreite ?? 150, verlaufRichtung: k.verlaufRichtung ?? 'quer', farbRand: k.farbRand !== false, verlaufWeich: k.verlaufWeich ?? 40 };
 		queueMicrotask(() => editEl?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 	}
 	async function save() {
@@ -177,6 +177,9 @@
 					</div>
 				{/if}
 				<label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="h-5 w-5 rounded border-white/30 bg-white/5 text-glow" bind:checked={edit.farbRand} /> {tr('Farbiger Rand')}</label>
+				{#if edit.farbRand === false}
+					<label class="grid gap-1 sm:max-w-[380px]"><span class="flex justify-between"><span>{tr('Weiche Kanten')}</span><span class="text-muted">{edit.verlaufWeich} %</span></span><input type="range" min="0" max="100" step="5" class="accent-glow" bind:value={edit.verlaufWeich} /></label>
+				{/if}
 				<div class="relative isolate mt-2 w-full max-w-[380px] overflow-hidden rounded-2xl border border-white/15 bg-[#1c1938] px-5 py-4" aria-label={tr('Vorschau')} role="img">
 					<EreignisFlaeche e={edit} />
 					<span class="block truncate text-[18px] font-semibold" style="color:#fff">{edit.title || edit.name || tr('Vorschau')}</span>

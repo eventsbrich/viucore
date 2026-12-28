@@ -653,6 +653,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
 			{ key: 'farbeLaeuft', label: 'Farbe, wenn es läuft', kind: 'select', options: opt(['', 'Keine'], ['orange', 'Orange'], ['bernstein', 'Bernstein'], ['gelb', 'Gelb'], ['blau', 'Blau'], ['tuerkis', 'Türkis'], ['lila', 'Lila']) },
 			{ key: 'farbeFertig', label: 'Farbe, wenn fertig', kind: 'select', options: opt(['', 'Keine'], ['gruen', 'Grün'], ['tuerkis', 'Türkis'], ['blau', 'Blau'], ['gelb', 'Gelb'], ['lila', 'Lila'], ['rot', 'Rot']) },
 			{ key: 'farbRand', label: 'Farbiger Rand', kind: 'select', options: opt(['', 'Wie „Rahmen“'], ['ja', 'An'], ['nein', 'Aus']) },
+			{ key: 'verlaufWeich', label: 'Weiche Kanten', kind: 'range', min: 0, max: 100, step: 5, unit: '%', def: 40, show: (p) => p.farbRand === 'nein' || (p.farbRand !== 'ja' && (p.kartenRahmen === 'ohne' || p.kartenRahmen === 'frei')) },
 			{ key: 'blinken', label: 'Effekt, wenn fertig', kind: 'select', options: opt(['ja', 'Blinken'], ['verlauf', 'Farbverlauf'], ['nein', 'Keiner']) },
 			{ key: 'farbeVerlauf', label: 'Zweite Farbe im Verlauf', kind: 'select', options: opt(['transparent', 'Transparent'], ['tuerkis', 'Türkis'], ['gruen', 'Grün'], ['blau', 'Blau'], ['lila', 'Lila'], ['gelb', 'Gelb'], ['orange', 'Orange'], ['rot', 'Rot']), show: (p) => p.blinken === 'verlauf' },
 			{ key: 'verlaufStaerke', label: 'Stärke des Verlaufs', kind: 'range', min: 10, max: 100, step: 2, unit: '%', def: 42, show: (p) => p.blinken === 'verlauf' },

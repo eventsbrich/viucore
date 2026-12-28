@@ -29,3 +29,15 @@ export function effekt(node: HTMLElement, start: Effekt) {
 	update(start);
 	return { update, destroy: () => lauf?.cancel() };
 }
+
+/** Farbfläche läuft zu den Rändern hin weich aus. staerke 0 = harte Kante, 100 = weich bis zur Mitte */
+export function weichMaske(staerke: unknown): string {
+	const s = Math.max(0, Math.min(100, Number(staerke) || 0)) / 2; // % je Seite
+	if (!s) return '';
+	// sanfte Kurve statt gerader Rampe, sonst sieht man, wo das Ausblenden beginnt
+	const stufen = [[0, 0], [0.25, 0.16], [0.5, 0.5], [0.75, 0.84], [1, 1]];
+	const p = (x: number) => Math.round(x * 100) / 100 + '%';
+	const halten = [...stufen.map(([x, a]) => `rgba(0,0,0,${a}) ${p(x * s)}`), ...stufen.toReversed().map(([x, a]) => `rgba(0,0,0,${a}) ${p(100 - x * s)}`)].join(',');
+	const bild = `linear-gradient(90deg,${halten}),linear-gradient(180deg,${halten})`;
+	return `-webkit-mask-image:${bild};-webkit-mask-composite:source-in;mask-image:${bild};mask-composite:intersect;`;
+}

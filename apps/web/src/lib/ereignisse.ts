@@ -31,6 +31,7 @@ export interface EventRule {
 	verlaufBreite?: number; // Länge einer Farbwelle in % der Kachel
 	verlaufRichtung?: string; // quer, schraeg, hoch
 	farbRand?: boolean; // farbiger Rand (fehlt = ja)
+	verlaufWeich?: number; // weiche Kanten in %, nur ohne farbigen Rand
 	sound: boolean;
 	wake: boolean; // Bildschirm einschalten
 	quietFrom: string; // HH:MM – in dieser Zeit nichts zeigen (leer = nie still)
@@ -63,6 +64,7 @@ export interface EventShow {
 	verlaufBreite?: number; // Länge einer Farbwelle in % der Kachel
 	verlaufRichtung?: string; // quer, schraeg, hoch
 	farbRand?: boolean; // farbiger Rand (fehlt = ja)
+	verlaufWeich?: number; // weiche Kanten in %, nur ohne farbigen Rand
 }
 
 /** Effekt einer Regel, auch für ältere mit nur „blinken“ */
@@ -166,6 +168,7 @@ export const blankRule = (): EventRule => ({
 	verlaufBreite: 150,
 	verlaufRichtung: 'quer',
 	farbRand: true,
+	verlaufWeich: 40,
 	sound: true,
 	wake: true,
 	quietFrom: '',
