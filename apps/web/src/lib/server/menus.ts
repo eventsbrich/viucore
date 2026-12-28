@@ -1,6 +1,7 @@
 // Menüs speichern (Einstellung „menus“) und prüfen
 import { getSetting, setSetting, getPage } from './db';
 import { ACCENTS, ICONS } from '#lib/widgets/util.ts';
+import { istGalerieSymbol } from '#lib/icons/galerie.ts';
 import { LOOKS as ALL_LOOKS, type Menu, type MenuItem, type MenuLook } from '#lib/menu.ts';
 import type { PageLayout } from '#lib/types.ts';
 
@@ -24,7 +25,7 @@ export function cleanMenus(raw: unknown): Menu[] {
 				id: id(i.id),
 				page: str(i.page, 80),
 				label: str(i.label, 30),
-				icon: typeof i.icon === 'string' && i.icon in ICONS ? i.icon : ''
+				icon: typeof i.icon === 'string' && (i.icon in ICONS || istGalerieSymbol(i.icon)) ? i.icon : ''
 			})
 		);
 		for (const i of items) if (!getPage(i.page)) throw new Error(`„${name}“: Eintrag „${i.label || i.page}“ zeigt auf keine vorhandene Seite.`);

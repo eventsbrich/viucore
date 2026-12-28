@@ -5,6 +5,7 @@
 	// Kein backdrop-filter (Fire-Tablet): „Glas“ entsteht über Verläufe und Lichtkanten.
 	import { ALWAYS_LABELS, type Menu, type MenuDir, type MenuLook } from '#lib/menu.ts';
 	import { ACCENTS, ICONS } from '#lib/widgets/util.ts';
+	import { istGalerieSymbol } from '#lib/icons/galerie.ts';
 	import Icon from '#lib/Icon.svelte';
 
 	let {
@@ -58,7 +59,7 @@
 	{#each items as i (i.id)}
 		{@const on = i.page === current}
 		<button type="button" class="item" class:on aria-current={on ? 'page' : undefined} aria-label={showLabel ? undefined : name(i)} onclick={() => go?.(i.page)}>
-			{#if i.icon && ICONS[i.icon]}
+			{#if i.icon && (ICONS[i.icon] || istGalerieSymbol(i.icon))}
 				<span class="ic" aria-hidden="true">
 					<Icon name={i.icon} size={64} class="h-full w-full" />
 				</span>

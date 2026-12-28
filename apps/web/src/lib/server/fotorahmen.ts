@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { VIUCORE_DATA } from '$app/env/private';
 import { getSetting, setSetting } from './db';
 import { log } from './log';
+import { istVerwendet } from './photos';
 
 export interface FrameFoto {
 	name: string; // Dateiname in data/photos
@@ -23,6 +24,7 @@ export function addFotos(names: string[]) {
 export function removeFoto(name: string) {
 	if (!NAME.test(name)) return;
 	setSetting('fotorahmen', listFotos().filter((f) => f.name !== name));
+	if (istVerwendet(name)) return; // steckt noch in einer Kachel: Datei behalten
 	try {
 		unlinkSync(join(VIUCORE_DATA, 'photos', name));
 	} catch {}

@@ -504,7 +504,7 @@
 <svelte:head><title>{title} {tr('bearbeiten – ViuCore')}</title></svelte:head>
 <svelte:window onkeydown={onKey} />
 
-<div class="fixed inset-0 flex flex-col bg-[#0c0d1a] text-ink">
+<div class="fixed inset-0 flex flex-col bg-[#0c0d1a] text-ink" style="--vc-surface:#171c28;--vc-line:#353c4c">
 	<header class="flex items-center gap-3 border-b border-white/10 px-4 py-2.5">
 		<a href="/admin/seiten" class="rounded-xl px-3 py-2 text-sm hover:bg-white/10">{tr('← Seiten')}</a>
 		<input bind:value={title} aria-label={tr('Seitenname')} class="w-56 rounded-xl border-white/10 bg-white/5 text-sm font-semibold text-ink" />

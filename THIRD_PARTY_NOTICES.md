@@ -407,7 +407,7 @@ SOFTWARE.
 
 ## Tabler Icons
 
-https://github.com/tabler/tabler-icons – Symbolpfade in src/lib/icons/sets.generated.ts
+https://github.com/tabler/tabler-icons – Symbolpfade in src/lib/icons/sets.generated.ts und static/symbole.svg (Galerie, aus 3.63.0)
 
 ```
 MIT License

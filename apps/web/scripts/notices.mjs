@@ -33,7 +33,7 @@ SOFTWARE.`;
 
 // Nicht als npm-Paket enthalten, aber eingebaut
 const EXTRA = [
-	{ name: 'Tabler Icons', version: '3.31.0', license: 'MIT', url: 'https://github.com/tabler/tabler-icons', note: 'Symbolpfade in src/lib/icons/sets.generated.ts', text: MIT('2020-2025 Paweł Kuna') },
+	{ name: 'Tabler Icons', version: '3.31.0', license: 'MIT', url: 'https://github.com/tabler/tabler-icons', note: 'Symbolpfade in src/lib/icons/sets.generated.ts und static/symbole.svg (Galerie, aus 3.63.0)', text: MIT('2020-2025 Paweł Kuna') },
 	{ name: 'Phosphor Icons', version: '2.1.1', license: 'MIT', url: 'https://github.com/phosphor-icons/core', note: 'Symbolpfade in src/lib/icons/sets.generated.ts', text: MIT('2023 Phosphor Icons') },
 	{ name: 'Google Fonts (weitere Schriften)', version: '–', license: 'SIL Open Font License 1.1 (je Schrift)', url: 'https://fonts.google.com', note: 'werden nur auf Wunsch in der Verwaltung geladen und dann lokal ausgeliefert; es gilt die Lizenz der jeweiligen Schrift', text: '' }
 ];

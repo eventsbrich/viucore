@@ -67,7 +67,7 @@ const RULES: [RegExp, Role[]][] = [
 	[/^\/haus(\/|$)/, ['admin', 'bearbeiter']],
 	[/^\/api\/(pages|entities|agents|webhooks)(\/|$)/, ['admin', 'bearbeiter']],
 	[/^\/api\/house\/(upload|analyze|autofill|ai|draft|home)(\/|$)/, ['admin', 'bearbeiter']],
-	[/^\/api\/photo\/?$/, ['admin', 'bearbeiter']]
+	[/^\/api\/(photo|bilder)\/?$/, ['admin', 'bearbeiter']]
 ];
 
 // Debug: jede Anfrage mit Ergebnis und Dauer (ohne statische Dateien)

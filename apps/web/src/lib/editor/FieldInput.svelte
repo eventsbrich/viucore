@@ -21,9 +21,12 @@
 	import { t as tr } from '#lib/i18n.svelte.ts';
 	// Bedienelement für eine Auswahl-Einstellung im Editor: Schalter, Farbtupfer, Symbolraster, Segmente, Chips oder Liste
 	import Icon from '#lib/Icon.svelte';
+	import { istGalerieSymbol } from '#lib/icons/galerie.ts';
+	import GalerieFenster from './GalerieFenster.svelte';
 
 	let { label, options, value, onchange }: { label: string; options: Opt[]; value: string; onchange: (v: string) => void } = $props();
 	let control = $derived(controlFor(options));
+	let galerie = $state(false);
 	const short = (l: string) => l.replace(/\s*\(.*\)$/, '').replace(/ – .*$/, '');
 </script>
 
@@ -73,7 +76,12 @@
 						{/if}
 					</button>
 				{/each}
+				{#if istGalerieSymbol(value)}
+					<span class="grid aspect-square place-items-center rounded-xl border border-glow bg-glow/15 text-glow" title={tr('Aus der Galerie')}><Icon name={value} size={20} color="currentColor" /></span>
+				{/if}
 			</div>
+			<button type="button" class="self-start rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium hover:bg-white/15" onclick={() => (galerie = true)}>{tr('Mehr Symbole …')}</button>
+			{#if galerie}<GalerieFenster art="symbol" {value} onwahl={onchange} onschliessen={() => (galerie = false)} />{/if}
 		{:else if control === 'segment'}
 			<div class="grid gap-1 rounded-xl bg-black/30 p-1" style="grid-template-columns:repeat({options.length},minmax(0,1fr))" role="radiogroup" aria-label={label}>
 				{#each options as o (o.value)}

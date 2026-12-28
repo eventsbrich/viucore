@@ -7,6 +7,9 @@
 	import MenuView from '#lib/MenuView.svelte';
 	import Scaled from '#lib/admin/Scaled.svelte';
 	import { PANEL, FIELD, SELECT, BTN, BTN_PRIMARY, BTN_DANGER, LABEL, LABEL_TEXT, HINT } from '#lib/admin/ui.ts';
+	import Icon from '#lib/Icon.svelte';
+	import { istGalerieSymbol } from '#lib/icons/galerie.ts';
+	import GalerieFenster from '#lib/editor/GalerieFenster.svelte';
 	import { LOOKS, ALWAYS_LABELS, MENU_ICONS, type Menu, type MenuItem, type MenuDir } from '#lib/menu.ts';
 	import { ACCENTS, ACCENT_OPTIONS, ICONS } from '#lib/widgets/util.ts';
 
@@ -24,6 +27,7 @@
 	let titles = $derived(Object.fromEntries(data.pages.map((p) => [p.slug, p.title])));
 
 	const uid = () => Math.random().toString(36).slice(2, 10);
+	let symbolFuer = $state<MenuItem | null>(null);
 	const guessIcon = (slug: string, title: string) => {
 		const t = (slug + ' ' + title).toLowerCase();
 		const map: [RegExp, string][] = [
@@ -215,14 +219,14 @@
 					{#each sel.items as item, i (item.id)}
 						<li class="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-white/[.03] p-3">
 							<span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/5" style="color:{ACCENTS[sel.color]}" aria-hidden="true">
-								{#if item.icon && ICONS[item.icon]}
-									<svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d={ICONS[item.icon]} /></svg>
-								{/if}
+								{#if item.icon}<Icon name={item.icon} size={24} />{/if}
 							</span>
 							<select bind:value={item.icon} class="{SELECT} w-36" aria-label={tr('Symbol für Eintrag {p0}', { p0: i + 1 })}>
 								<option value="">{tr('ohne Symbol')}</option>
 								{#each MENU_ICONS as ic (ic)}<option value={ic}>{ic}</option>{/each}
+								{#if istGalerieSymbol(item.icon)}<option value={item.icon}>{tr('Aus der Galerie')}</option>{/if}
 							</select>
+							<button type="button" class={BTN} onclick={() => (symbolFuer = item)}>{tr('Mehr Symbole …')}</button>
 							<input bind:value={item.label} maxlength="30" placeholder={titles[item.page]} class="{FIELD} min-w-36 flex-1" aria-label={tr('Beschriftung für Eintrag {p0}', { p0: i + 1 })} />
 							<select value={item.page} onchange={(e) => setPage(item, e.currentTarget.value)} class="{SELECT} min-w-40" aria-label={tr('Seite für Eintrag {p0}', { p0: i + 1 })}>
 								{#each data.pages as p (p.slug)}<option value={p.slug}>{p.title}</option>{/each}
@@ -262,3 +266,5 @@
 		</div>
 	{/if}
 </form>
+
+{#if symbolFuer}<GalerieFenster art="symbol" value={symbolFuer.icon} onwahl={(v) => symbolFuer && (symbolFuer.icon = v)} onschliessen={() => (symbolFuer = null)} />{/if}
