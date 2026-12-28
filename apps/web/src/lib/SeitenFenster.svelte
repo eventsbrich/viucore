@@ -3,6 +3,7 @@
 	// Eine Seite als Fenster über der aktuellen: gleiche Widgets, gleiche Live-Werte, ohne Seitenwechsel
 	import { onMount } from 'svelte';
 	import { WIDGETS } from '#lib/widgets/registry.ts';
+	import { knopfFarbe, widgetProps } from '#lib/knopffarbe.ts';
 	import type { PageLayout } from '#lib/types.ts';
 
 	let { titel, layout, quelle, light, onclose }: { titel: string; layout: PageLayout; quelle: DOMRect; light: boolean; onclose: () => void } = $props();
@@ -57,7 +58,8 @@
 				<div class="absolute top-0 left-0 origin-top-left" style="width:{layout.canvas.w}px;height:{layout.canvas.h}px;transform:scale({scale})">
 					{#each layout.widgets as w (w.id)}
 						{@const def = WIDGETS[w.type]}
-						{#if def}<div class="absolute" style="left:{w.x}px;top:{w.y}px;width:{w.w}px;height:{w.h}px"><def.component {...w.props} w={w.w} h={w.h} /></div>{/if}
+						{@const kf = knopfFarbe(w, layout.knopf)}
+						{#if def}<div class="absolute {kf ? 'wd-knopf' : ''}" style="left:{w.x}px;top:{w.y}px;width:{w.w}px;height:{w.h}px{kf ? ';--wd-knopf:' + kf : ''}"><def.component {...widgetProps(w, layout.knopf)} w={w.w} h={w.h} /></div>{/if}
 					{/each}
 				</div>
 			</div>

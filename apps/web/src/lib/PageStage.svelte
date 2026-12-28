@@ -9,6 +9,7 @@
 	import Sky from '#lib/widgets/Sky.svelte';
 	import Motiv from '#lib/backgrounds/Motiv.svelte';
 	import type { PageLayout } from '#lib/types.ts';
+	import { knopfFarbe, widgetProps } from '#lib/knopffarbe.ts';
 	import { useTheme } from '#lib/theme.svelte.ts';
 	import { page } from '$app/state';
 	import WidgetDetail from '#lib/widgets/WidgetDetail.svelte';
@@ -100,11 +101,12 @@
 	>
 		{#each layout.widgets as w (w.id)}
 			{@const def = WIDGETS[w.type]}
+			{@const kf = knopfFarbe(w, layout.knopf)}
 			{@const wd = interactive ? def?.detail?.(w.props) : null}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div
-				class="absolute {interactive ? '' : 'pointer-events-none'} {wd ? 'cursor-pointer' : ''}"
-				style="left:{w.x}px;top:{w.y}px;width:{w.w}px;height:{w.h}px"
+				class="absolute {interactive ? '' : 'pointer-events-none'} {wd ? 'cursor-pointer' : ''} {kf ? 'wd-knopf' : ''}"
+				style="left:{w.x}px;top:{w.y}px;width:{w.w}px;height:{w.h}px{kf ? ';--wd-knopf:' + kf : ''}"
 				role={wd ? 'button' : undefined}
 				tabindex={wd ? 0 : undefined}
 				aria-label={wd ? tr('Verlauf anzeigen') : undefined}
@@ -112,7 +114,7 @@
 				onkeydown={wd ? (e) => (e.key === 'Enter' || e.key === ' ') && oeffnen(e as unknown as MouseEvent, wd) : undefined}
 			>
 				{#if def}
-					<def.component {...w.props} w={w.w} h={w.h} />
+					<def.component {...widgetProps(w, layout.knopf)} w={w.w} h={w.h} />
 				{:else}
 					<div class="grid h-full place-items-center rounded-2xl border border-dashed border-white/30 text-sm text-white/70">{tr('Unbekanntes Widget „')}{w.type}“</div>
 				{/if}

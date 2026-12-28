@@ -3,7 +3,7 @@
 	// Auswahl als Knopfreihe (select / input_select), z. B. Wallbox-Modus Fast/Eco/Stop.
 	// Knöpfe wie beim Saugroboter: als Leiste oder einzeln, nebeneinander, untereinander (rechts) oder frei angeordnet.
 	import { useLive } from '#lib/live.svelte.ts';
-	import { nameOf, CARD, ACCENTS, photoBgStyle, freeBtnStyle } from './util';
+	import { nameOf, CARD, ACCENTS, akzent, photoBgStyle, freeBtnStyle } from './util';
 
 	let {
 		entity = '',
@@ -38,7 +38,7 @@
 	let st = $derived(live.get(entity));
 	let label = $derived(name || nameOf(st, tr('Auswahl')));
 	let options = $derived((st?.attributes.options as string[] | undefined) ?? []);
-	let c = $derived(ACCENTS[color] ?? ACCENTS.tuerkis);
+	let c = $derived(akzent(color, ACCENTS.tuerkis));
 	let on = $derived(!!st && !['unavailable', 'unknown', 'Stopped', 'stopped', 'off', 'Aus'].includes(st.state));
 	// „Zusammengefasst“: ein Knopf für alle Modi (wie „Saugen“ mit Raumauswahl) und ein eigener Aus-Knopf
 	const AUS_NAMEN = ['stopped', 'stop', 'off', 'aus', 'none', 'idle', 'disabled'];

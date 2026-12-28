@@ -6,7 +6,7 @@
 	import DynIcon from '#lib/DynIcon.svelte';
 	import { ui } from '#lib/ui-current.ts';
 	import type { ToggleLook } from '#lib/ui.ts';
-	import { ACCENTS } from './util';
+	import { ACCENTS, akzent } from './util';
 	import DimSlider from './DimSlider.svelte';
 
 	let { entity, name = '', icon = '', look = '', color = '', dimmer = 'auto', statusEntity: status = '', textOn = '', textOff = '', iconOn = '', iconOff = '', colorOn = '', confirm = 'nein', orb = 0, progress = 'auto', travel = 15, zielEntity = '', zielZustand = '', w = 200, h = 170 }: { entity: string; name?: string; icon?: string; look?: ToggleLook | ''; color?: string; dimmer?: string; statusEntity?: string; textOn?: string; textOff?: string; iconOn?: string; iconOff?: string; colorOn?: string; confirm?: string; orb?: number; progress?: string; travel?: number; zielEntity?: string; zielZustand?: string; w?: number; h?: number } = $props();
@@ -128,7 +128,7 @@
 	// Farbe: feste Wahl > echte Lampenfarbe > Akzent
 	let tint = $derived.by(() => {
 		if (hi && colorOn && ACCENTS[colorOn]) return ACCENTS[colorOn];
-		if (color && ACCENTS[color]) return ACCENTS[color];
+		if (color && akzent(color, '')) return akzent(color, '');
 		const rgb = st?.attributes.rgb_color as number[] | undefined;
 		if (isLight && on && rgb?.length === 3 && st?.attributes.color_mode !== 'color_temp') return `rgb(${rgb.join(',')})`;
 		const k = st?.attributes.color_temp_kelvin as number | undefined;
@@ -389,7 +389,7 @@
 				disabled={off}
 				style:width="{ob}px"
 				style:height="{ob}px"
-				class="relative grid place-items-center disabled:opacity-40 {style === 'flach' ? 'wd-btn !rounded-full' : 'wd-orb'}"
+				class="relative grid place-items-center disabled:opacity-40 {style === 'flach' ? 'wd-btn wd-eigen !rounded-full' : 'wd-orb'}"
 				class:is-on={lit}
 				style="--wd-c:{tint}"
 			>

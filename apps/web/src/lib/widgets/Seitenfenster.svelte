@@ -3,13 +3,13 @@
 	// Knopf, der eine andere Seite als Fenster über der aktuellen öffnet (z. B. Grill-Bedienung über dem Zeitplan)
 	import Icon from '#lib/Icon.svelte';
 	import { useFenster, useNav } from '#lib/menu.ts';
-	import { ACCENTS, CARD } from './util';
+	import { ACCENTS, akzent, CARD } from './util';
 
 	let { seite = '', name = '', icon = 'zahnrad', color = 'orange', h = 72 }: { seite?: string; name?: string; icon?: string; color?: string; h?: number } = $props();
 	const nav = useNav();
 	const oeffnen = useFenster();
 	let ziel = $derived(nav?.pages[seite]);
-	let c = $derived(ACCENTS[color] ?? ACCENTS.orange);
+	let c = $derived(akzent(color, ACCENTS.orange));
 </script>
 
 <button

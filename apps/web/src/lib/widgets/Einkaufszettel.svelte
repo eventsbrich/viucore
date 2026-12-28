@@ -3,11 +3,11 @@
 	// Einkaufszettel: abhaken und ergänzen – geht auch ohne Verbindung und gleicht später ab
 	import { onMount } from 'svelte';
 	import { zettel } from '#lib/einkauf.svelte.ts';
-	import { CARD, ACCENTS } from './util';
+	import { CARD, ACCENTS, akzent } from './util';
 
 	let { title = '', color = 'gruen' }: { title?: string; color?: string } = $props();
 	onMount(zettel.start);
-	let c = $derived(ACCENTS[color] ?? ACCENTS.gruen);
+	let c = $derived(akzent(color, ACCENTS.gruen));
 	let da = $derived(zettel.items.filter((i) => !i.weg));
 	let offen = $derived(da.filter((i) => !i.ok));
 	let fertig = $derived(da.filter((i) => i.ok));

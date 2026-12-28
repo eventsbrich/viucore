@@ -42,6 +42,8 @@ export const ACCENTS: Record<string, string> = {
 	orange: '#FF9F43',
 	gelb: '#FFD36E'
 };
+/** Palettenname oder fertiger Farbwert (#rrggbb, z. B. die Knopffarbe der Seite) */
+export const akzent = (c: string, sonst: string): string => ACCENTS[c] ?? (/^#[0-9a-f]{6}$/i.test(c) ? c : sonst);
 export const ACCENT_OPTIONS = [
 	{ value: 'bernstein', label: 'Bernstein' },
 	{ value: 'rot', label: 'Rot' },

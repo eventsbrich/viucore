@@ -5,7 +5,7 @@
 	import { useLive } from '#lib/live.svelte.ts';
 	import { suppressMenu } from '#lib/menuGuard.ts';
 	import Icon from '#lib/Icon.svelte';
-	import { nameOf, ACCENTS, CARD } from './util';
+	import { nameOf, akzent, CARD } from './util';
 
 	let { entity = '', name = '', icon = 'licht', color = '', richtung = '', w = 300, h = 110 }: { entity?: string; name?: string; icon?: string; color?: string; richtung?: string; w?: number; h?: number } = $props();
 	const live = useLive();
@@ -29,7 +29,7 @@
 	const hexRgb = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
 	const leucht = (c: number[]) => c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
 	let farbe = $derived.by(() => {
-		let c = /^#[0-9a-f]{6}$/i.test(ACCENTS[color] ?? '') ? hexRgb(ACCENTS[color]) : ((st?.attributes.rgb_color as number[] | undefined) ?? [255, 201, 126]);
+		let c = akzent(color, '') ? hexRgb(akzent(color, '')) : ((st?.attributes.rgb_color as number[] | undefined) ?? [255, 201, 126]);
 		for (let i = 0; i < 12 && leucht(c) < 0.42; i++) c = c.map((v) => v + (255 - v) * 0.12);
 		return c.map(Math.round);
 	});

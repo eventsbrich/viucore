@@ -2,13 +2,13 @@
 	import { t as tr } from '#lib/i18n.svelte.ts';
 	// Einkaufsliste / Aufgaben (todo.*): abhaken per Tipp, Schnell-Einträge und eigener Text
 	import { useLive } from '#lib/live.svelte.ts';
-	import { nameOf, ACCENTS } from './util';
+	import { nameOf, ACCENTS, akzent } from './util';
 
 	let { entity = '', name = '', quick = '', done = 'ausblenden', color = 'gruen' }: { entity?: string; name?: string; quick?: string; done?: string; color?: string } = $props();
 	const live = useLive();
 	let st = $derived(live.get(entity));
 	let label = $derived(name || nameOf(st, tr('Liste')));
-	let c = $derived(ACCENTS[color] ?? ACCENTS.gruen);
+	let c = $derived(akzent(color, ACCENTS.gruen));
 	let chips = $derived(quick.split(',').map((s) => s.trim()).filter(Boolean));
 
 	type Item = { uid: string; summary: string; status: 'needs_action' | 'completed' };

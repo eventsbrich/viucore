@@ -46,6 +46,8 @@ export interface PageLayout {
 	widgets: WidgetInstance[];
 	/** Menü einblenden: Berührung irgendwo (Standard) oder nur in der Ecke oben links */
 	menu?: { trigger?: 'ganz' | 'ecke' };
+	/** Knopffarbe der Seite: Name aus der Palette oder #rrggbb; fehlt → jedes Widget hat seine Standardfarbe */
+	knopf?: string;
 }
 /** Ecke für das Menü: 2×2 cm auf dem Fire HD 10 (≈ 59 CSS-Pixel je cm bei 224 ppi und Pixelverhältnis 1,5) */
 export const MENU_CORNER = 118;

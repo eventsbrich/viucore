@@ -3,13 +3,13 @@
 	// Szene, Skript oder Knopf auslösen – mit Lichtwelle als Rückmeldung
 	import { useLive } from '#lib/live.svelte.ts';
 	import Icon from '#lib/Icon.svelte';
-	import { nameOf, ACCENTS } from './util';
+	import { nameOf, ACCENTS, akzent } from './util';
 
 	let { entity = '', name = '', icon = 'stern', color = 'bernstein', confirm = 'nein' }: { entity?: string; name?: string; icon?: string; color?: string; confirm?: string } = $props();
 	const live = useLive();
 	let st = $derived(live.get(entity));
 	let label = $derived(name || nameOf(st, tr('Szene')));
-	let c = $derived(ACCENTS[color] ?? ACCENTS.bernstein);
+	let c = $derived(akzent(color, ACCENTS.bernstein));
 	// ViuCore-Szene: läuft sie, nimmt der nächste Tipp sie zurück (Zustand von vorher)
 	let laeuft = $derived(entity.startsWith('szene.') && st?.state === 'on');
 	let zurueck = $derived(laeuft && st?.attributes.zurueck !== false);

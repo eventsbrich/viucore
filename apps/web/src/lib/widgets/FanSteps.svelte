@@ -2,14 +2,14 @@
 	import { t as tr } from '#lib/i18n.svelte.ts';
 	// Lüfter mit Stufen (fan.*), z. B. Dunstabzug mit 10 Stufen – Propeller dreht passend schnell
 	import { useLive } from '#lib/live.svelte.ts';
-	import { nameOf, CARD, ACCENTS } from './util';
+	import { nameOf, CARD, ACCENTS, akzent } from './util';
 
 	let { entity = '', name = '', steps = '', color = 'tuerkis' }: { entity?: string; name?: string; steps?: string; color?: string } = $props();
 	const live = useLive();
 	let st = $derived(live.get(entity));
 	let weg = $derived(!!entity && (!st || st.state === 'unavailable'));
 	let label = $derived(name || nameOf(st, tr('Lüfter')));
-	let c = $derived(ACCENTS[color] ?? ACCENTS.tuerkis);
+	let c = $derived(akzent(color, ACCENTS.tuerkis));
 	let n = $derived.by(() => {
 		const fixed = Number(steps);
 		if (fixed > 0) return Math.min(10, fixed);

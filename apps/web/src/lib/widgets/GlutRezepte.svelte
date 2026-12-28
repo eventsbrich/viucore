@@ -5,7 +5,7 @@
 	import { glut } from '#lib/glutwerk.svelte.ts';
 	import { START_MAX, einzigeKammer, mitZeit, parseSoll, planDauer, terminiere, wartePunkt, type Rezept, type RezeptListe, type Startart } from '#lib/glutwerk.ts';
 	import { dauer } from './glut';
-	import { CARD, ACCENTS } from './util';
+	import { CARD, akzent as farbeAus } from './util';
 
 	let { auswahl = 'alle', color = 'orange', w = 480, editing = false }: { auswahl?: string; color?: string; w?: number; editing?: boolean } = $props();
 	let daten = $state<RezeptListe | null>(null);
@@ -42,7 +42,7 @@
 		};
 	});
 
-	let akzent = $derived(ACCENTS[color] ?? ACCENTS.orange);
+	let akzent = $derived(farbeAus(color, '#FF9F43'));
 	let liste = $derived((daten?.rezepte ?? []).filter((r) => auswahl !== 'favoriten' || r.favorit));
 	// laufender oder geplanter Plan mit echten Zeiten
 	let laufend = $derived.by(() => {

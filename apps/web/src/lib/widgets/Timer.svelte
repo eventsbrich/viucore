@@ -3,13 +3,13 @@
 	// Timer (timer.*): Ring mit Restzeit, Startknöpfe, Pause/Stopp – z. B. Grill-Timer
 	import { onMount } from 'svelte';
 	import { useLive } from '#lib/live.svelte.ts';
-	import { nameOf, CARD, ACCENTS } from './util';
+	import { nameOf, CARD, ACCENTS, akzent } from './util';
 
 	let { entity = '', name = '', presets = '5, 10, 15, 30', color = 'bernstein' }: { entity?: string; name?: string; presets?: string; color?: string } = $props();
 	const live = useLive();
 	let st = $derived(live.get(entity));
 	let label = $derived(name || nameOf(st, tr('Timer')));
-	let c = $derived(ACCENTS[color] ?? ACCENTS.bernstein);
+	let c = $derived(akzent(color, ACCENTS.bernstein));
 	let mins = $derived(presets.split(',').map((x) => Number(x.trim())).filter((n) => n > 0).slice(0, 5));
 
 	let now = $state(Date.now());

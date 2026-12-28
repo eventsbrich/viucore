@@ -13,6 +13,9 @@
 	import { MOTIVE, motivDef, motivFarbe } from '#lib/backgrounds/motive.ts';
 	import EntityPicker from '#lib/editor/EntityPicker.svelte';
 	import FieldInput from '#lib/editor/FieldInput.svelte';
+	import KnopfFarbe from '#lib/editor/KnopfFarbe.svelte';
+	import KnopfFrage from '#lib/editor/KnopfFrage.svelte';
+	import { eigeneFarbe, hatKnopf, knopfFarbe, setzeEigene, widgetProps } from '#lib/knopffarbe.ts';
 	import PhotoField from '#lib/editor/PhotoField.svelte';
 	import { provideNav } from '#lib/menu.ts';
 	import { useTheme } from '#lib/theme.svelte.ts';
@@ -70,6 +73,25 @@
 		const before = snap();
 		fn();
 		commit(before);
+	}
+	// ---------- Knopffarbe der Seite ----------
+	let knopfFrage = $state<{ farbe: string; widgets: { id: string; name: string; farbe: string }[] } | null>(null);
+	function seitenFarbe(farbe: string) {
+		const widgets = layout.widgets.filter((w) => eigeneFarbe(w)).map((w) => ({ id: w.id, name: [w.props.label, w.props.name, w.props.title, live.get(String(w.props.entity ?? ''))?.attributes.friendly_name].find((x): x is string => typeof x === 'string' && !!x) ?? tr(WIDGETS[w.type].name), farbe: eigeneFarbe(w) }));
+		if (widgets.length) knopfFrage = { farbe, widgets };
+		else setzeSeitenFarbe(farbe, false);
+	}
+	function knopfAntwort(ueberschreiben: boolean | null) {
+		const farbe = knopfFrage?.farbe ?? '';
+		knopfFrage = null;
+		if (ueberschreiben !== null) setzeSeitenFarbe(farbe, ueberschreiben);
+	}
+	function setzeSeitenFarbe(farbe: string, ueberschreiben: boolean) {
+		change(() => {
+			if (farbe) layout.knopf = farbe;
+			else delete layout.knopf;
+			if (ueberschreiben) for (const w of layout.widgets) if (eigeneFarbe(w)) setzeEigene(w, '');
+		});
 	}
 	// ---------- Widget-Suche ----------
 	let wq = $state('');
@@ -615,9 +637,10 @@
 					<div class="absolute inset-0" onclick={() => (selectedId = null)}></div>
 					{#each layout.widgets as w (w.id)}
 						{@const def = WIDGETS[w.type]}
-						<div class="absolute" style="left:{w.x}px;top:{w.y}px;width:{w.w}px;height:{w.h}px">
+						{@const kf = knopfFarbe(w, layout.knopf)}
+						<div class="absolute {kf ? 'wd-knopf' : ''}" style="left:{w.x}px;top:{w.y}px;width:{w.w}px;height:{w.h}px{kf ? ';--wd-knopf:' + kf : ''}">
 							<div class="pointer-events-none h-full w-full">
-								{#if def}<def.component {...w.props} w={w.w} h={w.h} editing={true} />{:else}<div class="h-full rounded-xl border border-dashed border-white/30"></div>{/if}
+								{#if def}<def.component {...widgetProps(w, layout.knopf)} w={w.w} h={w.h} editing={true} />{:else}<div class="h-full rounded-xl border border-dashed border-white/30"></div>{/if}
 							</div>
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
 							<div
@@ -664,7 +687,7 @@
 					<button onclick={remove} class="rounded-lg px-2.5 py-1.5 text-xs text-red-200 hover:bg-red-400/10" title={tr('Entf')}>{tr('Löschen')}</button>
 				</div>
 				<div class="mt-5 flex flex-col gap-5">
-					{#each [{ title: tr('Inhalt'), list: selDef.fields.filter((f) => f.kind !== 'select' && f.kind !== 'range' && (!f.show || f.show(selected!.props))) }, { title: tr('Darstellung'), list: selDef.fields.filter((f) => (f.kind === 'select' || f.kind === 'range') && (!f.show || f.show(selected!.props))) }] as sec (sec.title)}
+					{#each [{ title: tr('Inhalt'), list: selDef.fields.filter((f) => f.kind !== 'select' && f.kind !== 'range' && (!f.show || f.show(selected!.props))) }, { title: tr('Darstellung'), list: selDef.fields.filter((f) => (f.kind === 'select' || f.kind === 'range') && !(f.key === 'color' && hatKnopf(selected!.type)) && (!f.show || f.show(selected!.props))) }] as sec (sec.title)}
 						{#if sec.list.length}
 							<section class="flex flex-col gap-4 rounded-2xl border border-white/[.07] bg-white/[.025] p-3.5">
 								<h3 class="text-[11px] font-semibold tracking-[.14em] text-muted uppercase">{sec.title}</h3>
@@ -783,6 +806,14 @@
 						{/if}
 					{/each}
 
+					{#if hatKnopf(selected.type)}
+						<section class="flex flex-col gap-3 rounded-2xl border border-white/[.07] bg-white/[.025] p-3.5">
+							<h3 class="text-[11px] font-semibold tracking-[.14em] text-muted uppercase">{tr('Knopffarbe')}</h3>
+							<KnopfFarbe value={eigeneFarbe(selected)} wahl={[{ value: '', label: tr('Wie die Seite') }, { value: 'auto', label: tr('Standard') }]} onwahl={(v) => change(() => setzeEigene(selected!, v))} />
+							<span class="text-xs text-muted">{tr('Färbt hervorgehobene Knöpfe und eingeschaltete Schalter. „Standard“ ist die übliche Farbe dieses Widgets, bei Lampen die echte Lampenfarbe.')}</span>
+						</section>
+					{/if}
+
 					<fieldset class="grid grid-cols-4 gap-2">
 						<legend class="mb-1.5 text-sm font-medium">{tr('Position und Größe')}</legend>
 						{#each ['x', 'y', 'w', 'h'] as const as k (k)}
@@ -826,6 +857,11 @@
 						</select>
 						<span class="text-xs text-muted">{tr('„Nur Ecke“: Tippen auf Widgets öffnet kein Menü – gut für Seiten mit vielen Schaltern.')}</span>
 					</label>
+					<div class="flex flex-col gap-2">
+						<span class="text-sm font-medium">{tr('Knopffarbe')}</span>
+						<KnopfFarbe value={layout.knopf ?? ''} wahl={[{ value: '', label: tr('Standard je Widget') }]} onwahl={seitenFarbe} />
+						<span class="text-xs text-muted">{tr('Gilt für alle Knöpfe und Schalter dieser Seite. Alarm, Schlösser und Familie behalten ihre Farben, weil sie dort eine Bedeutung haben.')}</span>
+					</div>
 					<label class="flex flex-col gap-1.5">
 						<span class="text-sm font-medium">{tr('Hintergrund')}</span>
 						<select
@@ -947,4 +983,7 @@
 			{/if}
 		</aside>
 	</div>
+	{#if knopfFrage}
+		<KnopfFrage widgets={knopfFrage.widgets} onantwort={knopfAntwort} />
+	{/if}
 </div>

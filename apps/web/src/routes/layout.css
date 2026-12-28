@@ -136,6 +136,11 @@ body {
 		inset 0 -2px 0 rgba(0, 0, 0, 0.18),
 		0 calc(8px * var(--wd-d)) calc(22px * var(--wd-d)) calc(-6px * var(--wd-d)) color-mix(in srgb, var(--wd-c, var(--color-glow)) 70%, transparent);
 }
+/* Knopffarbe aus dem Seiten-Editor: geht vor der Farbe, die das Widget seinen Knöpfen gibt.
+   .wd-eigen: Schalter rechnen die Farbe selbst aus (Statusfarbe wie „Tor offen“ bleibt) */
+.wd-knopf .wd-btn.is-on:not(.wd-eigen) {
+	--wd-c: var(--wd-knopf) !important;
+}
 /* eingelassene Mulde (Spuren, Balken, Anzeigen) */
 .wd-well {
 	background: var(--wd-well);
