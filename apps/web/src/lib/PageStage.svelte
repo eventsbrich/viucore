@@ -10,6 +10,7 @@
 	import Motiv from '#lib/backgrounds/Motiv.svelte';
 	import type { PageLayout } from '#lib/types.ts';
 	import { knopfFarbe, widgetProps } from '#lib/knopffarbe.ts';
+	import { rahmenKlasse, rundungStil } from '#lib/rundung.ts';
 	import { useTheme } from '#lib/theme.svelte.ts';
 	import { page } from '$app/state';
 	import WidgetDetail from '#lib/widgets/WidgetDetail.svelte';
@@ -97,7 +98,7 @@
 	{#if rollen}<div aria-hidden="true" style="height:{layout.canvas.h * scale}px"></div>{/if}
 	<div
 		class="absolute overflow-hidden {rollen ? 'top-0 left-0' : 'top-1/2 left-1/2'}"
-		style="width:{layout.canvas.w}px;height:{layout.canvas.h}px;transform:{rollen ? '' : 'translate(-50%,-50%) '}scale({scale});transform-origin:{rollen ? 'top left' : 'center'};{rollen ? 'contain:paint' : 'transition:transform .55s ' + EASE}"
+		style="width:{layout.canvas.w}px;height:{layout.canvas.h}px;transform:{rollen ? '' : 'translate(-50%,-50%) '}scale({scale});transform-origin:{rollen ? 'top left' : 'center'};{rollen ? 'contain:paint' : 'transition:transform .55s ' + EASE}{rundungStil(layout.rundung)}"
 	>
 		{#each layout.widgets as w (w.id)}
 			{@const def = WIDGETS[w.type]}
@@ -105,7 +106,7 @@
 			{@const wd = interactive ? def?.detail?.(w.props) : null}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div
-				class="absolute {interactive ? '' : 'pointer-events-none'} {wd ? 'cursor-pointer' : ''} {kf ? 'wd-knopf' : ''}"
+				class="absolute {interactive ? '' : 'pointer-events-none'} {wd ? 'cursor-pointer' : ''} {kf ? 'wd-knopf' : ''} {rahmenKlasse(w)}"
 				style="left:{w.x}px;top:{w.y}px;width:{w.w}px;height:{w.h}px{kf ? ';--wd-knopf:' + kf : ''}"
 				role={wd ? 'button' : undefined}
 				tabindex={wd ? 0 : undefined}

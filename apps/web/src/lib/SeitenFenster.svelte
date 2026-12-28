@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { WIDGETS } from '#lib/widgets/registry.ts';
 	import { knopfFarbe, widgetProps } from '#lib/knopffarbe.ts';
+	import { rahmenKlasse, rundungStil } from '#lib/rundung.ts';
 	import type { PageLayout } from '#lib/types.ts';
 
 	let { titel, layout, quelle, light, onclose }: { titel: string; layout: PageLayout; quelle: DOMRect; light: boolean; onclose: () => void } = $props();
@@ -55,11 +56,11 @@
 		</header>
 		<div class="min-h-0 overscroll-contain {rollen ? 'overflow-y-auto' : 'overflow-hidden'}">
 			<div class="relative overflow-hidden" style="width:{layout.canvas.w * scale}px;height:{layout.canvas.h * scale}px">
-				<div class="absolute top-0 left-0 origin-top-left" style="width:{layout.canvas.w}px;height:{layout.canvas.h}px;transform:scale({scale})">
+				<div class="absolute top-0 left-0 origin-top-left" style="width:{layout.canvas.w}px;height:{layout.canvas.h}px;transform:scale({scale}){rundungStil(layout.rundung)}">
 					{#each layout.widgets as w (w.id)}
 						{@const def = WIDGETS[w.type]}
 						{@const kf = knopfFarbe(w, layout.knopf)}
-						{#if def}<div class="absolute {kf ? 'wd-knopf' : ''}" style="left:{w.x}px;top:{w.y}px;width:{w.w}px;height:{w.h}px{kf ? ';--wd-knopf:' + kf : ''}"><def.component {...widgetProps(w, layout.knopf)} w={w.w} h={w.h} /></div>{/if}
+						{#if def}<div class="absolute {kf ? 'wd-knopf' : ''} {rahmenKlasse(w)}" style="left:{w.x}px;top:{w.y}px;width:{w.w}px;height:{w.h}px{kf ? ';--wd-knopf:' + kf : ''}"><def.component {...widgetProps(w, layout.knopf)} w={w.w} h={w.h} /></div>{/if}
 					{/each}
 				</div>
 			</div>

@@ -99,11 +99,21 @@ body {
 		0 calc(20px * var(--wd-d)) calc(40px * var(--wd-d)) calc(-20px * var(--wd-d)) var(--wd-drop),
 		0 calc(3px * var(--wd-d)) calc(8px * var(--wd-d)) calc(-3px * var(--wd-d)) var(--wd-drop);
 }
+/* Rahmen je Widget abschaltbar (Seiten-Editor); Einblendungen im Widget behalten ihre Fläche */
+.wd-ohne-linie .wd-card:not([role='dialog'], [role='dialog'] *) {
+	border-color: transparent !important;
+	box-shadow: 0 calc(22px * var(--wd-d)) calc(44px * var(--wd-d)) calc(-18px * var(--wd-d)) var(--wd-drop);
+}
+.wd-ohne-kachel .wd-card:not([role='dialog'], [role='dialog'] *) {
+	border-color: transparent !important;
+	background: none !important;
+	box-shadow: none !important;
+}
 /* erhabener Knopf; aktiv mit --wd-c (Standard Akzentfarbe) */
 .wd-btn {
 	display: grid;
 	place-items: center;
-	border-radius: 16px;
+	border-radius: var(--wd-btn-radius, 16px);
 	color: var(--wd-fg);
 	border: 1px solid rgba(var(--wd-rgb), 0.1);
 	background: linear-gradient(180deg, var(--wd-btn-top), var(--wd-btn-bot));

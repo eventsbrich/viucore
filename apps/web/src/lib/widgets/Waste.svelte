@@ -66,7 +66,7 @@
 	<div class="wd-eyebrow">{title}</div>
 	{#each list as e (e.start + e.summary)}
 		<div
-			class="row flex flex-1 items-center gap-4 rounded-2xl px-4 py-2"
+			class="row flex flex-1 items-center gap-4 rounded-[calc(var(--wd-radius)*0.67)] px-4 py-2"
 			class:hot={e.hot}
 		>
 			{#if e.img}

@@ -126,7 +126,7 @@
 			onclick={() => pick(o)}
 			aria-pressed={active}
 			disabled={st?.state === 'unavailable'}
-			class="{einzeln ? `wd-btn min-w-0 px-2 text-[14px] ${spalte ? 'h-10' : 'h-11'}` : 'h-11 min-w-[64px] flex-1 !rounded-xl px-3 text-[15px]'} font-semibold disabled:opacity-40 {active ? 'wd-btn is-on' : einzeln ? '' : 'plain'}"
+			class="{einzeln ? `wd-btn min-w-0 px-2 text-[14px] ${spalte ? 'h-10' : 'h-11'}` : 'h-11 min-w-[64px] flex-1 !rounded-[var(--wd-btn-radius,12px)] px-3 text-[15px]'} font-semibold disabled:opacity-40 {active ? 'wd-btn is-on' : einzeln ? '' : 'plain'}"
 		>
 			{rename[o] ?? o}{busy === o ? ' …' : ''}
 		</button>

@@ -13,6 +13,7 @@
 	import { MOTIVE, motivDef, motivFarbe } from '#lib/backgrounds/motive.ts';
 	import EntityPicker from '#lib/editor/EntityPicker.svelte';
 	import FieldInput from '#lib/editor/FieldInput.svelte';
+	import { KACHEL_MAX, KNOPF_MAX, KNOPF_STANDARD, hatKachel, rahmenKlasse, rundungStil } from '#lib/rundung.ts';
 	import KnopfFarbe from '#lib/editor/KnopfFarbe.svelte';
 	import KnopfFrage from '#lib/editor/KnopfFrage.svelte';
 	import { eigeneFarbe, hatKnopf, knopfFarbe, setzeEigene, widgetProps } from '#lib/knopffarbe.ts';
@@ -138,6 +139,22 @@
 		if (final) {
 			commit(slideBgBefore);
 			slideBgBefore = null;
+		}
+	}
+	// Eckenrundung der Seite: beim Ziehen live, als ein Rückgängig-Schritt
+	let rundVorher: string | null = null;
+	let kachelStandard = $state(24); // Rundung aus Verwaltung → Design
+	onMount(() => {
+		const v = getComputedStyle(document.documentElement).getPropertyValue('--wd-radius').trim();
+		const n = parseFloat(v) * (v.endsWith('rem') ? 16 : 1);
+		if (Number.isFinite(n)) kachelStandard = n;
+	});
+	function slideRund(key: 'kachel' | 'knopf', v: number, final = false) {
+		if (rundVorher === null) rundVorher = snap();
+		layout.rundung = { ...layout.rundung, [key]: v };
+		if (final) {
+			commit(rundVorher);
+			rundVorher = null;
 		}
 	}
 	// Systeme für das Widget „Server-Hardware“ (einmal laden)
@@ -621,7 +638,7 @@
 				class="absolute top-1/2 left-1/2 overflow-hidden rounded-lg shadow-2xl ring-1 ring-white/15"
 				style="width:{layout.canvas.w * scale}px;height:{layout.canvas.h * scale}px;transform:translate(-50%,-50%)"
 			>
-				<div class="absolute top-0 left-0 origin-top-left {pageLight ? 'wd-hell' : ''}" style="width:{layout.canvas.w}px;height:{layout.canvas.h}px;transform:scale({scale})">
+				<div class="absolute top-0 left-0 origin-top-left {pageLight ? 'wd-hell' : ''}" style="width:{layout.canvas.w}px;height:{layout.canvas.h}px;transform:scale({scale}){rundungStil(layout.rundung)}">
 					<div class="absolute inset-0" style="background:{pageLight ? '#F6F7F9' : '#0B0E14'}"></div>
 					<div class="absolute inset-0" style="opacity:{(bg.opacity ?? 100) / 100}">
 					{#if bg.type === 'sky'}
@@ -638,7 +655,7 @@
 					{#each layout.widgets as w (w.id)}
 						{@const def = WIDGETS[w.type]}
 						{@const kf = knopfFarbe(w, layout.knopf)}
-						<div class="absolute {kf ? 'wd-knopf' : ''}" style="left:{w.x}px;top:{w.y}px;width:{w.w}px;height:{w.h}px{kf ? ';--wd-knopf:' + kf : ''}">
+						<div class="absolute {kf ? 'wd-knopf' : ''} {rahmenKlasse(w)}" style="left:{w.x}px;top:{w.y}px;width:{w.w}px;height:{w.h}px{kf ? ';--wd-knopf:' + kf : ''}">
 							<div class="pointer-events-none h-full w-full">
 								{#if def}<def.component {...widgetProps(w, layout.knopf)} w={w.w} h={w.h} editing={true} />{:else}<div class="h-full rounded-xl border border-dashed border-white/30"></div>{/if}
 							</div>
@@ -806,6 +823,18 @@
 						{/if}
 					{/each}
 
+					{#if hatKachel(selected.type)}
+						<section class="flex flex-col gap-3 rounded-2xl border border-white/[.07] bg-white/[.025] p-3.5">
+							<h3 class="text-[11px] font-semibold tracking-[.14em] text-muted uppercase">{tr('Rahmen')}</h3>
+							<div class="grid grid-cols-3 gap-1 rounded-xl bg-black/20 p-1" role="group" aria-label={tr('Rahmen')}>
+								{#each [{ v: '', n: tr('Mit Rahmen') }, { v: 'ohne', n: tr('Ohne Linie') }, { v: 'frei', n: tr('Ohne Kachel') }] as o (o.v)}
+									{@const an = (selected.props.kartenRahmen ?? '') === o.v}
+									<button type="button" class="min-h-9 rounded-lg px-1 text-xs {an ? 'bg-white/15 font-medium' : 'text-white/70'}" aria-pressed={an} onclick={() => change(() => { if (o.v) selected!.props.kartenRahmen = o.v; else delete selected!.props.kartenRahmen; })}>{o.n}</button>
+								{/each}
+							</div>
+							<span class="text-xs text-muted">{tr('„Ohne Linie“ behält die Fläche, „Ohne Kachel“ zeigt nur den Inhalt auf dem Seitenhintergrund.')}</span>
+						</section>
+					{/if}
 					{#if hatKnopf(selected.type)}
 						<section class="flex flex-col gap-3 rounded-2xl border border-white/[.07] bg-white/[.025] p-3.5">
 							<h3 class="text-[11px] font-semibold tracking-[.14em] text-muted uppercase">{tr('Knopffarbe')}</h3>
@@ -861,6 +890,19 @@
 						<span class="text-sm font-medium">{tr('Knopffarbe')}</span>
 						<KnopfFarbe value={layout.knopf ?? ''} wahl={[{ value: '', label: tr('Standard je Widget') }]} onwahl={seitenFarbe} />
 						<span class="text-xs text-muted">{tr('Gilt für alle Knöpfe und Schalter dieser Seite. Alarm, Schlösser und Familie behalten ihre Farben, weil sie dort eine Bedeutung haben.')}</span>
+					</div>
+					<div class="flex flex-col gap-3">
+						<span class="flex items-center justify-between text-sm font-medium">{tr('Eckenrundung')}
+							{#if layout.rundung}<button type="button" class="text-xs font-normal text-glow underline" onclick={() => change(() => delete layout.rundung)}>{tr('Wie im Design')}</button>{/if}
+						</span>
+						{#each [{ k: 'kachel', n: tr('Kacheln'), max: KACHEL_MAX, std: kachelStandard }, { k: 'knopf', n: tr('Knöpfe'), max: KNOPF_MAX, std: KNOPF_STANDARD }] as const as r (r.k)}
+							{@const v = layout.rundung?.[r.k] ?? r.std}
+							<label class="flex flex-col gap-1.5">
+								<span class="flex items-center justify-between text-sm">{r.n}<span class="text-xs text-muted tabular-nums">{v} px</span></span>
+								<input type="range" min="0" max={r.max} step="2" value={v} oninput={(e) => slideRund(r.k, Number(e.currentTarget.value))} onchange={(e) => slideRund(r.k, Number(e.currentTarget.value), true)} class="w-full accent-[var(--color-glow)]" />
+							</label>
+						{/each}
+						<span class="text-xs text-muted">{tr('Gilt für alle Kacheln und Knöpfe dieser Seite, auch für Schalter im Stil „Pille“. Runde Knöpfe wie „Abspielen“ bleiben rund.')}</span>
 					</div>
 					<label class="flex flex-col gap-1.5">
 						<span class="text-sm font-medium">{tr('Hintergrund')}</span>

@@ -367,7 +367,7 @@
 {:else if style === 'pille'}
 	<!-- Pille: flache Kapsel, Symbol und Text in einer Zeile -->
 	<div class="flex h-full w-full items-center">
-		<button onclick={toggle} aria-pressed={lit} aria-label={aria} disabled={off} class="pill wd-card relative flex w-full items-center gap-3 overflow-hidden !rounded-full py-1.5 pr-5 pl-1.5 text-left transition-transform active:scale-[.98] disabled:opacity-40" class:lit style="--wd-c:{tint};height:{Math.min(h, 72)}px">
+		<button onclick={toggle} aria-pressed={lit} aria-label={aria} disabled={off} class="pill wd-card relative flex w-full items-center gap-3 overflow-hidden !rounded-[var(--wd-pille,9999px)] py-1.5 pr-5 pl-1.5 text-left transition-transform active:scale-[.98] disabled:opacity-40" class:lit style="--wd-c:{tint};height:{Math.min(h, 72)}px">
 			{#if movingDir && dynPos != null}<span class="absolute inset-x-0 bottom-0 h-1" aria-hidden="true"><span class="block h-full transition-[width] duration-100" class:pulsing style="width:{fill}%;background:var(--wd-c);box-shadow:0 0 10px var(--wd-c)"></span></span>{/if}
 			<span class="wd-chip aspect-square h-full shrink-0 !rounded-full transition-all duration-300" class:is-on={lit}>
 				<DynIcon name={sym} pos={dynPos} moving={movingDir} pulse={pulsing} size={Math.round(Math.min(h, 72) * 0.4)} color={lit ? '#1a1206' : 'var(--wd-icon)'} />
