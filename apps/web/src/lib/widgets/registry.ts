@@ -498,7 +498,13 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		fields: [
 			{ key: 'entity', label: 'Rollo oder Rollo-Gruppe', kind: 'entity', domains: ['cover', 'gruppe'] },
 			{ key: 'name', label: 'Anzeigename', kind: 'text' },
-			{ key: 'look', label: 'Stil', kind: 'select', options: opt(['', 'Wie im Design'], ['fenster', 'Fenster'], ['kachel', 'Kachel'], ['kompakt', 'Kompakt'], ['ohnebild', 'Ohne Bild'], ['kompaktohne', 'Kompakt ohne Bild']) }
+			{ key: 'look', label: 'Stil', kind: 'select', options: opt(['', 'Wie im Design'], ['fenster', 'Fenster'], ['kachel', 'Kachel'], ['kompakt', 'Kompakt'], ['ohnebild', 'Ohne Bild'], ['kompaktohne', 'Kompakt ohne Bild']) },
+			{ key: 'icon', label: 'Symbol links', kind: 'select', options: [{ value: '', label: 'Kein Symbol' }, ...ICON_OPTIONS], show: (p) => p.look !== 'fenster' },
+			{ key: 'btnCol', label: 'Knöpfe untereinander (rechts)', kind: 'select', options: opt(['nein', 'Nein'], ['ja', 'Ja']), show: (p) => p.look !== 'kachel' || p.btnFree === 'ja' },
+			{ key: 'btnFree', label: 'Knöpfe frei anordnen', kind: 'select', options: opt(['nein', 'Nein'], ['ja', 'Ja']) },
+			{ key: 'btnX', label: 'Knöpfe links ↔ rechts', kind: 'range', min: 0, max: 100, step: 1, def: 100, unit: '%', show: (p) => p.btnFree === 'ja' },
+			{ key: 'btnY', label: 'Knöpfe oben ↕ unten', kind: 'range', min: 0, max: 100, step: 1, def: 50, unit: '%', show: (p) => p.btnFree === 'ja' },
+			{ key: 'btnW', label: 'Knöpfe Breite', kind: 'range', min: 30, max: 100, step: 5, def: 50, unit: '%', show: (p) => p.btnFree === 'ja' }
 		],
 		component: Cover
 	},

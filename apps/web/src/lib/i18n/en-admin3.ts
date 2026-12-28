@@ -412,6 +412,8 @@ export const EN_ADMIN3: Record<string, string> = {
 	"Keiner": "None",
 	"Effekt, bis es weg ist": "Effect until it is gone",
 	"Transparent": "Transparent",
+	"Symbol links": "Icon on the left",
+	"Kein Symbol": "No icon",
 	"Effekt, wenn fertig": "Effect when finished",
 	"Zweite Farbe im Verlauf": "Second gradient colour",
 	"Dauer eines Durchgangs": "Duration of one cycle",

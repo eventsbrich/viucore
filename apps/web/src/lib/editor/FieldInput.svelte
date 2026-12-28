@@ -72,7 +72,7 @@
 						{#if o.value in ICONS}
 							<Icon name={o.value} size={20} color="currentColor" />
 						{:else}
-							<span class="text-[10px] leading-none font-semibold">{tr('Auto')}</span>
+							<span class="text-[10px] leading-none font-semibold">{o.label === 'Kein Symbol' ? '–' : tr('Auto')}</span>
 						{/if}
 					</button>
 				{/each}

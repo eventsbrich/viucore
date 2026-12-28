@@ -6,9 +6,9 @@
 	import DynIcon from '#lib/DynIcon.svelte';
 	import { ui } from '#lib/ui-current.ts';
 	import type { CoverLook } from '#lib/ui.ts';
-	import { nameOf, CARD } from './util';
+	import { nameOf, CARD, freeBtnStyle } from './util';
 
-	let { entity = '', name = '', look = '' }: { entity?: string; name?: string; look?: CoverLook | ''; w?: number; h?: number } = $props();
+	let { entity = '', name = '', look = '', icon = '', btnFree = 'nein', btnCol = 'nein', btnX = 100, btnY = 50, btnW = 50, h = 170 }: { entity?: string; name?: string; look?: CoverLook | ''; icon?: string; btnFree?: string; btnCol?: string; btnX?: number | string; btnY?: number | string; btnW?: number | string; w?: number; h?: number } = $props();
 	const live = useLive();
 	let st = $derived(live.get(entity));
 	let label = $derived(name || nameOf(st, tr('Rollo')));
@@ -36,17 +36,24 @@
 	// Himmel hinter dem Fenster nach Tageszeit
 	const hour = new Date().getHours();
 	const sky = hour >= 7 && hour < 17 ? 'linear-gradient(180deg,#6fa8ff,#bfe0ff 70%,#e9f4ff)' : hour >= 17 && hour < 21 ? 'linear-gradient(180deg,#3b3f8c,#c46a7a 70%,#ffb36b)' : 'linear-gradient(180deg,#0d1030,#27306a 75%,#3d3a78)';
+	// Knöpfe wie beim Saugroboter: im Stil vorgesehen, untereinander rechts oder frei verschoben
+	let frei = $derived(btnFree === 'ja');
+	let spalte = $derived(btnCol === 'ja' && !frei);
+	let btnH = $derived(btnCol === 'ja' ? Math.max(20, Math.min(42, Math.floor((h - 36) / 3))) : Math.min(42, h - 24));
+	// Symbol links: in flachen Zeilen so groß wie bei den Schaltern im Stil „Pille“
+	let flach = $derived(h <= 84);
+	let chip = $derived(flach ? Math.min(h, 72) - 14 : 44);
 	const ARROW = { up: 'm18 15-6-6-6 6', down: 'm6 9 6 6 6-6' };
 </script>
 
-{#snippet buttons(size: number)}
-	<button class="wd-btn" style={size ? `width:${size}px;height:${size}px` : 'height:46px'} class:is-on={moving === 'up'} aria-label={tr('{label} hoch', { label })} disabled={offline} onclick={() => call('open_cover')}>
+{#snippet buttons(size: number, hoehe = 46)}
+	<button class="wd-btn" style={size ? `width:${size}px;height:${size}px` : `height:${hoehe}px`} class:is-on={moving === 'up'} aria-label={tr('{label} hoch', { label })} disabled={offline} onclick={() => call('open_cover')}>
 		<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d={ARROW.up} /></svg>
 	</button>
-	<button class="wd-btn" style={size ? `width:${size}px;height:${size}px` : 'height:46px'} aria-label={tr('{label} stoppen', { label })} disabled={offline} onclick={() => call('stop_cover')}>
+	<button class="wd-btn" style={size ? `width:${size}px;height:${size}px` : `height:${hoehe}px`} aria-label={tr('{label} stoppen', { label })} disabled={offline} onclick={() => call('stop_cover')}>
 		<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="3" /></svg>
 	</button>
-	<button class="wd-btn" style={size ? `width:${size}px;height:${size}px` : 'height:46px'} class:is-on={moving === 'down'} aria-label={tr('{label} runter', { label })} disabled={offline} onclick={() => call('close_cover')}>
+	<button class="wd-btn" style={size ? `width:${size}px;height:${size}px` : `height:${hoehe}px`} class:is-on={moving === 'down'} aria-label={tr('{label} runter', { label })} disabled={offline} onclick={() => call('close_cover')}>
 		<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d={ARROW.down} /></svg>
 	</button>
 {/snippet}
@@ -66,10 +73,23 @@
 	/>
 {/snippet}
 
+<!-- Knöpfe außerhalb des normalen Ablaufs: Spalte rechts bzw. frei verschoben -->
+{#snippet extra()}
+	{#if frei}
+		<div class="grid gap-2 {btnCol === 'ja' ? 'grid-cols-1' : 'grid-cols-3'}" style={freeBtnStyle(btnX, btnY, btnW)}>{@render buttons(0, btnH)}</div>
+	{:else if spalte}
+		<div class="grid w-[min(7.5rem,27%)] shrink-0 grid-cols-1 gap-1.5">{@render buttons(0, btnH)}</div>
+	{/if}
+{/snippet}
+
+{#snippet symbol()}
+	<span class="wd-chip shrink-0 !rounded-full" style="width:{chip}px;height:{chip}px"><DynIcon name={icon} {pos} moving={moving as 'up' | 'down' | ''} size={flach ? Math.round(Math.min(h, 72) * 0.4) : 24} color="var(--wd-icon)" /></span>
+{/snippet}
+
 {#if style === 'kachel'}
-	<div class="flex h-full w-full flex-col justify-between gap-3 p-4 {CARD}">
+	<div class="relative flex h-full w-full flex-col {frei ? 'justify-start' : 'justify-between'} gap-3 p-4 {CARD}">
 		<div class="flex items-center gap-3">
-			<span class="wd-chip h-11 w-11 shrink-0" class:is-on={pos <= 1}><DynIcon name="fenster" {pos} moving={moving as 'up' | 'down' | ''} size={24} color={pos <= 1 ? '#1a1206' : 'var(--wd-icon)'} /></span>
+			<span class="wd-chip h-11 w-11 shrink-0" class:is-on={pos <= 1}><DynIcon name={icon || 'fenster'} {pos} moving={moving as 'up' | 'down' | ''} size={24} color={pos <= 1 ? '#1a1206' : 'var(--wd-icon)'} /></span>
 			<div class="min-w-0 flex-1">
 				<div class="wd-label truncate text-[17px] leading-tight">{label}</div>
 				<div class="text-[14px] wd-sub">{stateTxt}</div>
@@ -83,31 +103,36 @@
 				<div class="h-full rounded-full transition-[width] duration-700" style="width:{closed}%;background:var(--color-glow);box-shadow:0 0 10px var(--color-glow)"></div>
 			</div>
 		{/if}
-		<div class="grid grid-cols-3 gap-2">{@render buttons(0)}</div>
+		{#if frei}{@render extra()}{:else}<div class="grid grid-cols-3 gap-2">{@render buttons(0)}</div>{/if}
 	</div>
 {:else if style === 'ohnebild'}
-	<div class="flex h-full w-full flex-col justify-center gap-3 px-4 py-3 {CARD}">
-		<div class="min-w-0">
-			<div class="wd-label truncate text-[17px] leading-tight">{label}</div>
-			<div class="text-[14px] wd-sub">{stateTxt}</div>
+	<div class="relative flex h-full w-full justify-center gap-3 px-4 py-3 {spalte ? 'items-center' : 'flex-col'} {CARD}">
+		<div class="flex min-w-0 items-center gap-3 {spalte ? 'flex-1' : ''}">
+			{#if icon}{@render symbol()}{/if}
+			<div class="min-w-0">
+				<div class="wd-label truncate text-[17px] leading-tight">{label}</div>
+				<div class="text-[14px] wd-sub">{stateTxt}</div>
+			</div>
 		</div>
-		<div class="grid grid-cols-3 gap-2">{@render buttons(0)}</div>
+		{#if frei || spalte}{@render extra()}{:else}<div class="grid grid-cols-3 gap-2">{@render buttons(0)}</div>{/if}
 	</div>
 {:else if style === 'kompakt' || style === 'kompaktohne'}
-	<div class="flex h-full w-full items-center gap-3 px-4 {CARD}">
-		{#if style === 'kompakt'}
+	<div class="relative flex h-full w-full items-center gap-3 pr-4 {icon && flach ? 'pl-1.5' : 'pl-4'} {CARD}">
+		{#if icon}
+			{@render symbol()}
+		{:else if style === 'kompakt'}
 			<span class="mini relative h-10 w-8 shrink-0 overflow-hidden rounded-md" style="background:{sky}" aria-hidden="true">
 				<span class="slats absolute inset-x-0 top-0 transition-[height] duration-700" style="height:{closed}%"></span>
 			</span>
 		{/if}
 		<div class="min-w-0 flex-1">
 			<div class="wd-label truncate text-[16px] leading-tight">{label}</div>
-			<div class="text-[13px] wd-sub">{stateTxt}</div>
+			<div class="text-[13px] leading-tight wd-sub">{stateTxt}</div>
 		</div>
-		<div class="flex shrink-0 gap-1.5">{@render buttons(42)}</div>
+		{#if frei || spalte}{@render extra()}{:else}<div class="flex shrink-0 gap-1.5">{@render buttons(42)}</div>{/if}
 	</div>
 {:else}
-	<div class="flex h-full w-full items-center gap-4 px-4 py-3 {CARD}">
+	<div class="relative flex h-full w-full items-center gap-4 px-4 py-3 {CARD}">
 		<div class="frame relative h-full max-h-[150px] w-[96px] shrink-0" aria-hidden="true">
 			<div class="pane absolute inset-[6px] overflow-hidden rounded-[6px]" style="background:{sky}">
 				<span class="glare absolute inset-0"></span>
@@ -124,8 +149,9 @@
 				<div class="wd-label truncate text-[17px]">{label}</div>
 				<div class="text-[14px] wd-sub">{stateTxt}</div>
 			</div>
-			<div class="flex gap-2">{@render buttons(48)}</div>
+			{#if !frei && !spalte}<div class="flex gap-2">{@render buttons(48)}</div>{/if}
 		</div>
+		{@render extra()}
 	</div>
 {/if}
 
