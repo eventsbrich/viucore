@@ -35,6 +35,7 @@ export interface DeviceConfig {
 	updateHinweis: boolean; // Schild „Update verfügbar“ oben rechts – ViuCore-/App-Update direkt am Tablet starten
 	updatePin: boolean; // dafür die Schalt-PIN verlangen (wenn eine gesetzt ist)
 	wischen: boolean; // Seiten per Wischen wechseln (Karussell mit Vorschau)
+	wischAnsicht: 'karussell' | 'kacheln' | 'beides'; // was beim Wischen erscheint (kacheln = Übersicht 4×3)
 	sprache: '' | 'de' | 'en'; // Sprache dieses Tablets ('' = wie die Installation)
 	menu: string; // Menüleiste: '' = automatisch (zugewiesene Seiten), 'aus', sonst Menü-ID
 	menuPos: 'unten' | 'oben' | 'links' | 'rechts';
@@ -85,6 +86,7 @@ export const DEFAULT_CONFIG: DeviceConfig = {
 	readOnly: false,
 	sprache: '',
 	wischen: true,
+	wischAnsicht: 'karussell',
 	updateHinweis: false,
 	updatePin: false,
 	menu: '',

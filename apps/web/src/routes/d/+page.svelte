@@ -525,7 +525,7 @@
 
 		<!-- Wischen links/rechts: Seiten-Karussell mit Vorschau -->
 		{#if data.nav.length > 1}
-			<SeitenKarussell pages={data.nav.filter((p) => data.pages[p.slug]).map((p) => ({ slug: p.slug, title: p.title, layout: data.pages[p.slug].layout }))} {current} {go} aktiv={mode === 'seite' && data.config.wischen !== false && !message} />
+			<SeitenKarussell pages={data.nav.filter((p) => data.pages[p.slug]).map((p) => ({ slug: p.slug, title: p.title, layout: data.pages[p.slug].layout }))} {current} {go} ansicht={data.config.wischAnsicht} aktiv={mode === 'seite' && data.config.wischen !== false && !message} />
 		{/if}
 
 		<EventLayer bind:this={events} />

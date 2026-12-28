@@ -23,6 +23,7 @@
 		nightMode: 'dim' | 'off';
 		readOnly: boolean;
 		wischen?: boolean;
+		wischAnsicht?: 'karussell' | 'kacheln' | 'beides';
 		updateHinweis?: boolean;
 		updatePin?: boolean;
 		sprache?: '' | 'de' | 'en';
@@ -274,8 +275,18 @@
 		</label>
 		<label class="flex items-center gap-2 text-sm font-medium md:col-span-2">
 			<input type="checkbox" checked={cfg.wischen !== false} onchange={(e) => patch({ config: { wischen: e.currentTarget.checked } })} class="rounded border-white/30 bg-white/5 text-glow" />
-			{tr('Seiten per Wischen wechseln (links/rechts, mit Vorschau-Karussell)')}
+			{tr('Seiten per Wischen wechseln (links/rechts, mit Vorschau)')}
 		</label>
+		{#if cfg.wischen !== false}
+			<label class="ml-6 flex flex-wrap items-center gap-2 text-sm md:col-span-2">
+				{tr('Beim Wischen zeigen:')}
+				<select class={SEL} value={cfg.wischAnsicht ?? 'karussell'} onchange={(e) => patch({ config: { wischAnsicht: e.currentTarget.value as 'karussell' | 'kacheln' | 'beides' } })}>
+					<option value="karussell">{tr('Karussell')}</option>
+					<option value="kacheln">{tr('Kachelübersicht (4×3, Seite antippen)')}</option>
+					<option value="beides">{tr('Karussell mit Knopf „Alle Seiten“')}</option>
+				</select>
+			</label>
+		{/if}
 		<label class="flex items-center gap-2 text-sm font-medium md:col-span-2">
 			<input type="checkbox" checked={!!cfg.updateHinweis} onchange={(e) => patch({ config: { updateHinweis: e.currentTarget.checked } })} class="rounded border-white/30 bg-white/5 text-glow" />
 			{tr('Updates am Tablet anbieten – Schild „Update verfügbar“ oben rechts, Update per Tippen starten')}

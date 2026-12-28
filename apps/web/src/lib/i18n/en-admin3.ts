@@ -397,6 +397,7 @@ export const EN_ADMIN3: Record<string, string> = {
 	"Standard je Widget": "Default per widget",
 	"Färbt hervorgehobene Knöpfe und eingeschaltete Schalter. „Standard“ ist die übliche Farbe dieses Widgets, bei Lampen die echte Lampenfarbe.": "Colours highlighted buttons and switches that are on. “Default” is this widget’s usual colour; for lamps, the actual lamp colour.",
 	"Gilt für alle Knöpfe und Schalter dieser Seite. Alarm, Schlösser und Familie behalten ihre Farben, weil sie dort eine Bedeutung haben.": "Applies to all buttons and switches on this page. Alarm, locks and family keep their colours because they carry meaning there.",
+	"Seite {n}": "Page {n}",
 	"Höchstens alle": "At most every",
 	"Der KI-Plan „{name}“ ist fertig.": "The AI plan “{name}” is ready.",
 	"KI-Plan": "AI plan",

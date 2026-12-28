@@ -34,6 +34,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 	if ('nightMode' in c) config.nightMode = c.nightMode === 'off' ? 'off' : 'dim';
 	if ('readOnly' in c) config.readOnly = c.readOnly === true;
 	if ('wischen' in c) config.wischen = c.wischen === true;
+	if ('wischAnsicht' in c) config.wischAnsicht = (['kacheln', 'beides'] as const).find((a) => a === c.wischAnsicht) ?? 'karussell';
 	if ('updateHinweis' in c) config.updateHinweis = c.updateHinweis === true;
 	if ('updatePin' in c) config.updatePin = c.updatePin === true;
 	if ('sprache' in c) config.sprache = c.sprache === 'de' || c.sprache === 'en' ? c.sprache : '';
