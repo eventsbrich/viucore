@@ -8,7 +8,7 @@
 	import type { CoverLook } from '#lib/ui.ts';
 	import { nameOf, CARD, freeBtnStyle } from './util';
 
-	let { entity = '', name = '', look = '', icon = '', btnFree = 'nein', btnCol = 'nein', btnStil = '', btnX = 100, btnY = 50, btnW = 50, h = 170 }: { entity?: string; name?: string; look?: CoverLook | ''; icon?: string; btnFree?: string; btnCol?: string; btnStil?: string; btnX?: number | string; btnY?: number | string; btnW?: number | string; w?: number; h?: number } = $props();
+	let { entity = '', name = '', look = '', icon = '', btnFree = 'nein', btnCol = 'nein', btnStil = '', btnX = 100, btnY = 50, btnW = 50, kartenRahmen = '', h = 170 }: { entity?: string; name?: string; look?: CoverLook | ''; icon?: string; btnFree?: string; btnCol?: string; btnStil?: string; btnX?: number | string; btnY?: number | string; btnW?: number | string; kartenRahmen?: string; w?: number; h?: number } = $props();
 	const live = useLive();
 	let st = $derived(live.get(entity));
 	let label = $derived(name || nameOf(st, tr('Rollo')));
@@ -44,8 +44,9 @@
 	// untereinander: volle Höhe der Saugroboter-Knöpfe (40 px), auf flachen Kacheln so viel, wie hineinpasst
 	let btnH = $derived(btnCol === 'ja' ? Math.max(20, Math.min(40, Math.floor((h - 28) / 3))) : Math.min(44, h - 24));
 	let bezug = $derived(moving || (pos >= 99 ? 'down' : 'up')); // farbig: fährt gerade, sonst die sinnvolle Richtung
-	// Symbol links: in flachen Zeilen so groß wie bei den Schaltern im Stil „Pille“
-	let flach = $derived(h <= 84);
+	// Symbol links: in den kompakten Zeilen immer so groß wie bei den Schaltern im Stil „Pille“, auch wenn die Kachel höher ist
+	let flach = $derived(h <= 84 || style === 'kompakt' || style === 'kompaktohne');
+	let buendig = $derived(h <= 84 || kartenRahmen === 'frei'); // Symbol am selben linken Rand wie die Schalter
 	let chip = $derived(flach ? Math.min(h, 72) - 14 : 44);
 	const ARROW = { up: 'm18 15-6-6-6 6', down: 'm6 9 6 6 6-6' };
 </script>
@@ -132,7 +133,7 @@
 		{#if frei || spalte}{@render extra()}{:else}<div class="grid grid-cols-3 gap-2">{@render buttons(0)}</div>{/if}
 	</div>
 {:else if style === 'kompakt' || style === 'kompaktohne'}
-	<div class="relative flex h-full w-full items-center gap-3 pr-4 {icon && flach ? 'pl-1.5' : 'pl-4'} {CARD}">
+	<div class="relative flex h-full w-full items-center gap-3 pr-4 {icon && buendig ? 'pl-1.5' : 'pl-4'} {CARD}">
 		{#if icon}
 			{@render symbol()}
 		{:else if style === 'kompakt'}
