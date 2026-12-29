@@ -6,8 +6,9 @@
 	import { suppressMenu } from '#lib/menuGuard.ts';
 	import Icon from '#lib/Icon.svelte';
 	import { nameOf, akzent, CARD } from './util';
+	import { weichMaske } from '#lib/effekt.ts';
 
-	let { entity = '', name = '', icon = 'licht', color = '', richtung = '', w = 300, h = 110 }: { entity?: string; name?: string; icon?: string; color?: string; richtung?: string; w?: number; h?: number } = $props();
+	let { entity = '', name = '', icon = 'licht', color = '', richtung = '', farbe2 = '', staerke = 50, weich = 70, kanten = 30, linie = '', kartenRahmen = '', w = 300, h = 110 }: { entity?: string; name?: string; icon?: string; color?: string; richtung?: string; /** Farbe am Anfang: '' = passend, transparent oder Akzent */ farbe2?: string; /** Deckkraft in % */ staerke?: number; /** Auslaufen am Dimmwert in % */ weich?: number; /** weiche Außenkanten in %, nur ohne Kachel */ kanten?: number; linie?: string; kartenRahmen?: string; w?: number; h?: number } = $props();
 	const live = useLive();
 	let st = $derived(live.get(entity));
 	let weg = $derived(!st || st.state === 'unavailable');
@@ -32,13 +33,32 @@
 	// Farbe der Lampe (oder gewählte), so weit aufgehellt, dass dunkle Schrift darauf lesbar bleibt
 	const hexRgb = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
 	const leucht = (c: number[]) => c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
-	let farbe = $derived.by(() => {
-		let c = akzent(color, '') ? hexRgb(akzent(color, '')) : ((st?.attributes.rgb_color as number[] | undefined) ?? [255, 201, 126]);
+	const hell = (c: number[]) => {
 		for (let i = 0; i < 12 && leucht(c) < 0.42; i++) c = c.map((v) => v + (255 - v) * 0.12);
 		return c.map(Math.round);
+	};
+	let farbe = $derived(hell(akzent(color, '') ? hexRgb(akzent(color, '')) : ((st?.attributes.rgb_color as number[] | undefined) ?? [255, 201, 126])));
+	// kräftige Füllung: Schrift darauf dunkel. Zarte Füllung: Schrift bleibt wie bei den Schaltern
+	let kraft = $derived(Math.max(10, Math.min(100, Number(staerke) || 50)));
+	let durchsichtig = $derived(farbe2 === 'transparent');
+	let dunkel = $derived(kraft > 55 && !durchsichtig);
+	let deck = $derived((durchsichtig ? kraft * 0.55 : kraft) / 100);
+	let anfang = $derived.by(() => {
+		if (durchsichtig) return `rgba(${farbe.join(',')},0)`;
+		const c = akzent(farbe2, '');
+		return c ? `rgb(${hell(hexRgb(c)).join(',')})` : `rgba(${farbe.join(',')},${dunkel ? 0.8 : 0.3})`;
 	});
-	let verlauf = $derived(`linear-gradient(${hoch ? 'to top' : 'to right'}, rgb(${farbe.map((v) => Math.round(v * 0.72)).join(',')}), rgb(${farbe.join(',')}) 70%, rgb(${farbe.map((v) => Math.round(v + (255 - v) * 0.45)).join(',')}))`);
-	let maske = $derived(hoch ? `inset(${100 - wert}% 0 0 0)` : `inset(0 ${100 - wert}% 0 0)`);
+	// --v = Dimmwert (0–100, bewegt sich weich). Übergang mittig auf dem Wert, bei 0 und 100 % wird er schmaler, damit „Aus“ leer und 100 % voll ist
+	let achse = $derived(hoch ? 'to top' : 'to right');
+	let verlauf = $derived(`linear-gradient(${achse},${anfang},rgb(${farbe.join(',')}) calc(var(--v) * 1%))`);
+	let auslauf = $derived.by(() => {
+		const s = Math.max(0, Math.min(100, Number(weich) || 0)) / 200;
+		const halb = `min(var(--v), (100 - var(--v)) * ${s})`;
+		return `linear-gradient(${achse},${[[-1, 1], [-0.5, 0.84], [0, 0.5], [0.5, 0.16], [1, 0]].map(([x, a]) => `rgba(0,0,0,${a}) calc((var(--v) + ${x} * ${halb}) * 1%)`).join(',')})`;
+	});
+	let maske = $derived(hoch ? 'inset(calc((100 - var(--v)) * 1%) 0 0 0)' : 'inset(0 calc((100 - var(--v)) * 1%) 0 0)');
+	let rest = $derived(hoch ? 'inset(0 0 calc(var(--v) * 1%) 0)' : 'inset(0 0 0 calc(var(--v) * 1%))'); // Gegenstück, damit die helle Schrift nicht unter der dunklen durchscheint
+	let aussen = $derived(kartenRahmen === 'frei' || kartenRahmen === 'ohne' ? weichMaske(kanten) : '');
 
 	let warten: ReturnType<typeof setTimeout> | undefined;
 	let tasten: ReturnType<typeof setTimeout> | undefined;
@@ -118,7 +138,7 @@
 	{:else}
 		<span class="min-w-0 flex-1">
 			<span class="wd-label block truncate leading-tight {flach ? 'text-[16px]' : 'text-[17px]'}">{label}</span>
-			<span class="stand block truncate tabular-nums {flach ? 'text-[13px]' : 'text-[14px]'} {wert > 0 && !weg ? 'wd-ink an font-medium' : 'wd-sub'}">{text}</span>
+			<span class="stand block truncate tabular-nums {flach ? 'text-[13px]' : 'text-[14px]'} {wert > 0 && !weg ? 'wd-label an' : 'wd-sub'}">{text}</span>
 		</span>
 	{/if}
 {/snippet}
@@ -127,7 +147,7 @@
 	class="kachel relative h-full w-full cursor-pointer overflow-hidden select-none {CARD}"
 	class:zieht
 	class:weg
-	style="--licht:rgb({farbe.join(',')});touch-action:{!dimmbar ? 'manipulation' : hoch ? 'none' : 'pan-y'}"
+	style="--v:{wert};--licht:rgb({farbe.join(',')});touch-action:{!dimmbar ? 'manipulation' : hoch ? 'none' : 'pan-y'}"
 	role="slider"
 	tabindex="0"
 	aria-label={tr('Helligkeit {label}', { label })}
@@ -143,13 +163,27 @@
 	onpointercancel={abbruch}
 	onkeydown={taste}
 >
-	<div class="lage" class:stapel class:flach>{@render inhalt(false)}</div>
+	<div class="pointer-events-none absolute inset-0" style={aussen} aria-hidden="true">
+		<div class="farbe absolute inset-0" style="background:{verlauf};opacity:{wert > 0 && !weg ? deck : 0};-webkit-mask-image:{auslauf};mask-image:{auslauf}"></div>
+	</div>
+	<div class="lage" class:stapel class:flach style={dunkel ? `clip-path:${rest}` : ''}>{@render inhalt(false)}</div>
 	<!-- gleiche Beschriftung in dunkler Schrift, nur im gefüllten Teil sichtbar -->
-	<div class="lage voll" class:stapel class:flach aria-hidden="true" style="background:{verlauf};clip-path:{maske}">{@render inhalt(true)}</div>
-	{#if wert > 0 && wert < 100}<i class="kante" class:hoch aria-hidden="true" style={hoch ? `bottom:${wert}%` : `left:${wert}%`}></i>{/if}
+	{#if dunkel}<div class="lage voll" class:stapel class:flach aria-hidden="true" style="clip-path:{maske}">{@render inhalt(true)}</div>{/if}
+	{#if linie === 'ja' && wert > 0 && wert < 100}<i class="kante" class:hoch aria-hidden="true" style="{hoch ? 'bottom' : 'left'}:calc(var(--v) * 1%)"></i>{/if}
 </div>
 
 <style>
+	@property --v {
+		syntax: '<number>';
+		inherits: true;
+		initial-value: 0;
+	}
+	.kachel {
+		transition: --v 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.farbe {
+		transition: opacity 0.35s ease;
+	}
 	.lage {
 		position: absolute;
 		inset: 0;
@@ -169,10 +203,9 @@
 	}
 	.voll {
 		color: #14100a;
-		transition: clip-path 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 	.an {
-		color: var(--licht);
+		opacity: 0.85;
 	}
 	.voll :is(.wd-label, .stand) {
 		color: inherit;
@@ -191,7 +224,6 @@
 		background: rgba(255, 255, 255, 0.75);
 		box-shadow: 0 0 12px 2px var(--licht);
 		pointer-events: none;
-		transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 	.kante.hoch {
 		inset: auto 0 auto 0;
@@ -199,8 +231,7 @@
 		height: 2px;
 		margin: 0 0 -1px;
 	}
-	.zieht .voll,
-	.zieht .kante {
+	.kachel.zieht {
 		transition: none;
 	}
 	.weg {
@@ -208,8 +239,8 @@
 		cursor: default;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.voll,
-		.kante {
+		.kachel,
+		.farbe {
 			transition: none;
 		}
 	}

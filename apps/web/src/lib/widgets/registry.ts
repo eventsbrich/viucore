@@ -267,6 +267,11 @@ export const WIDGETS: Record<string, WidgetDef> = {
 			{ key: 'name', label: 'Anzeigename', kind: 'text', placeholder: 'leer = Name aus Home Assistant' },
 			{ key: 'richtung', label: 'Richtung zum Dimmen', kind: 'select', options: opt(['', 'Automatisch'], ['quer', 'Von links nach rechts'], ['hoch', 'Von unten nach oben']) },
 			{ key: 'color', label: 'Farbe', kind: 'select', options: [{ value: '', label: 'Wie die Lampe' }, ...ACCENT_OPTIONS] },
+			{ key: 'farbe2', label: 'Farbe am Anfang', kind: 'select', options: [{ value: '', label: 'Passend zur Farbe' }, { value: 'transparent', label: 'Transparent' }, ...ACCENT_OPTIONS] },
+			{ key: 'staerke', label: 'Stärke des Verlaufs', kind: 'range', min: 10, max: 100, step: 5, unit: '%', def: 50 },
+			{ key: 'weich', label: 'Weicher Übergang am Dimmwert', kind: 'range', min: 0, max: 100, step: 5, unit: '%', def: 70 },
+			{ key: 'kanten', label: 'Weiche Kanten', kind: 'range', min: 0, max: 100, step: 5, unit: '%', def: 30, show: (p) => p.kartenRahmen === 'ohne' || p.kartenRahmen === 'frei' },
+			{ key: 'linie', label: 'Helle Linie am Dimmwert', kind: 'select', options: opt(['', 'Aus'], ['ja', 'An']) },
 			{ key: 'icon', label: 'Symbol', kind: 'select', options: ICON_OPTIONS }
 		],
 		component: DimKachel

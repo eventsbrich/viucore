@@ -44,8 +44,8 @@
 	// untereinander: volle Höhe der Saugroboter-Knöpfe (40 px), auf flachen Kacheln so viel, wie hineinpasst
 	let btnH = $derived(btnCol === 'ja' ? Math.max(20, Math.min(40, Math.floor((h - 28) / 3))) : Math.min(44, h - 24));
 	let bezug = $derived(moving || (pos >= 99 ? 'down' : 'up')); // farbig: fährt gerade, sonst die sinnvolle Richtung
-	// Symbol links: in den kompakten Zeilen immer so groß wie bei den Schaltern im Stil „Pille“, auch wenn die Kachel höher ist
-	let flach = $derived(h <= 84 || style === 'kompakt' || style === 'kompaktohne');
+	// Symbol links: in den Zeilen (kompakt oder „Ohne Bild“ mit Knöpfen rechts) immer so groß wie bei den Schaltern im Stil „Pille“, auch wenn die Kachel höher ist
+	let flach = $derived(h <= 84 || style === 'kompakt' || style === 'kompaktohne' || (style === 'ohnebild' && (spalte || frei)));
 	let buendig = $derived(h <= 84 || kartenRahmen === 'frei'); // Symbol am selben linken Rand wie die Schalter
 	let chip = $derived(flach ? Math.min(h, 72) - 14 : 44);
 	const ARROW = { up: 'm18 15-6-6-6 6', down: 'm6 9 6 6 6-6' };
@@ -122,12 +122,12 @@
 		{#if frei}{@render extra()}{:else}<div class="grid grid-cols-3 gap-2">{@render buttons(0)}</div>{/if}
 	</div>
 {:else if style === 'ohnebild'}
-	<div class="relative flex h-full w-full justify-center px-4 {h < 130 ? 'gap-2 py-1.5' : 'gap-3 py-3'} {spalte ? 'items-center' : 'flex-col'} {CARD}">
+	<div class="relative flex h-full w-full justify-center pr-4 {icon && buendig && (spalte || frei) ? 'pl-1.5' : 'pl-4'} {h < 130 ? 'gap-2 py-1.5' : 'gap-3 py-3'} {spalte ? 'items-center' : 'flex-col'} {CARD}">
 		<div class="flex min-w-0 items-center gap-3 {spalte ? 'flex-1' : ''}">
 			{#if icon}{@render symbol()}{/if}
 			<div class="min-w-0">
-				<div class="wd-label truncate text-[17px] leading-tight">{label}</div>
-				<div class="text-[14px] wd-sub">{stateTxt}</div>
+				<div class="wd-label truncate leading-tight {icon && flach ? 'text-[16px]' : 'text-[17px]'}">{label}</div>
+				<div class="wd-sub {icon && flach ? 'text-[13px] leading-tight' : 'text-[14px]'}">{stateTxt}</div>
 			</div>
 		</div>
 		{#if frei || spalte}{@render extra()}{:else}<div class="grid grid-cols-3 gap-2">{@render buttons(0)}</div>{/if}
