@@ -43,7 +43,7 @@
 	let worte = $derived(btnStil === 'worte' || (!btnStil && btnCol === 'ja'));
 	// untereinander: volle Höhe der Saugroboter-Knöpfe (40 px), auf flachen Kacheln so viel, wie hineinpasst
 	let btnH = $derived(btnCol === 'ja' ? Math.max(20, Math.min(40, Math.floor((h - 28) / 3))) : Math.min(44, h - 24));
-	let bezug = $derived(moving || (pos >= 99 ? 'down' : 'up')); // farbig: fährt gerade, sonst die sinnvolle Richtung
+	let bezug = $derived(moving || 'stop'); // farbig: die Fahrtrichtung, im Stillstand „Stopp“
 	// Symbol links: in den Zeilen (kompakt oder „Ohne Bild“ mit Knöpfen rechts) immer so groß wie bei den Schaltern im Stil „Pille“, auch wenn die Kachel höher ist
 	let flach = $derived(h <= 84 || style === 'kompakt' || style === 'kompaktohne' || (style === 'ohnebild' && (spalte || frei)));
 	let buendig = $derived(h <= 84 || kartenRahmen === 'frei'); // Symbol am selben linken Rand wie die Schalter
@@ -57,7 +57,7 @@
 
 <!-- blass heißt „gerade nichts zu tun“, tippen geht trotzdem: manche Rollos melden ihre Stellung ungenau -->
 {#snippet beschriftet(hoehe: number, size: number)}
-	{#each [{ k: 'up', t: tr('Hoch'), a: tr('{label} hoch', { label }), s: 'open_cover', aus: pos >= 99 && !moving }, { k: 'stop', t: tr('Stopp'), a: tr('{label} stoppen', { label }), s: 'stop_cover', aus: !moving }, { k: 'down', t: tr('Runter'), a: tr('{label} runter', { label }), s: 'close_cover', aus: pos <= 1 && !moving }] as b (b.k)}
+	{#each [{ k: 'up', t: tr('Hoch'), a: tr('{label} hoch', { label }), s: 'open_cover', aus: pos >= 99 && !moving }, { k: 'stop', t: tr('Stopp'), a: tr('{label} stoppen', { label }), s: 'stop_cover', aus: false }, { k: 'down', t: tr('Runter'), a: tr('{label} runter', { label }), s: 'close_cover', aus: pos <= 1 && !moving }] as b (b.k)}
 		<button class="wd-btn worte min-w-0 text-[14px] font-semibold {size ? 'px-3' : ''}" class:is-on={!offline && bezug === b.k} class:blass={b.aus} style="height:{Math.min(hoehe, 44)}px" aria-label={b.a} disabled={offline} onclick={() => call(b.s)}>{b.t}</button>
 	{/each}
 {/snippet}
