@@ -71,9 +71,12 @@
 			soll: an ? mitte(glut.plan.schritte.findLast((s) => s.ort === ort)?.soll ?? '') : ''
 		}))
 	);
+	// Wie die Kammer-Kachel: sichtbar, sobald die Kammertemperatur oder einer ihrer Kernfühler einen Wert liefert.
+	// Ohne gewählten Kammerfühler lässt sich das nicht erkennen, dann bleibt sie stehen; im Editor sind immer alle da.
+	const aktiv = (k: { key: string; ist: number | null; mitIst: boolean }) => editing || !k.mitIst || k.ist != null || (glut.plan.fuehler ?? []).some((f) => f.ort === k.key && (f.ist != null || f.garIst != null));
 	// unter jeder Kammer ihre Kernfühler, die gerade Werte liefern
 	let felder = $derived(
-		kammern.flatMap((k) => [
+		kammern.filter(aktiv).flatMap((k) => [
 			k,
 			...(glut.plan.fuehler ?? [])
 				.filter((f) => f.ort === k.key && f.entity && f.ist != null)
@@ -142,6 +145,7 @@
 		<span class="wd-sub shrink-0 text-[14px]">{glut.fehler ? tr('Glutwerk nicht erreichbar') : an ? tr('an seit {zeit}', { zeit: zeit(glut.plan.manuell!.seit) }) : tr('aus')}</span>
 	</div>
 
+	{#if !felder.length && glut.geladen}<p class="wd-sub text-[15px]" role="status">{tr('Kein Fühler aktiv. Sobald einer einen Wert liefert, erscheint hier seine Kammer.')}</p>{/if}
 	{#each felder as f (f.key)}
 		{@const wert = entwurf[f.key] ?? f.soll}
 		{@const sollName = f.kern ? tr('Zieltemperatur {name}', { name: f.name }) : tr('Solltemperatur {name}', { name: f.name })}
@@ -176,7 +180,7 @@
 	{:else if editing}<p class="wd-sub text-[14px]">{tr('Für den Timer rechts einen Timer-Helfer aus Home Assistant wählen.')}</p>{/if}
 
 	<div class="mt-auto flex min-h-12 shrink-0 items-center justify-between gap-3">
-		<span class="wd-sub min-w-0 text-[14px] leading-snug" role="status">{fehler ? tr(fehler) : an ? tr('Der Zeitplan ruht, bis du den manuellen Modus beendest.') : tr('Stelle eine Temperatur ein, dann gilt sie statt des Zeitplans.')}</span>
+		<span class="wd-sub min-w-0 text-[14px] leading-snug" role="status">{fehler ? tr(fehler) : an ? tr('Der Zeitplan ruht, bis du den manuellen Modus beendest.') : felder.length ? tr('Stelle eine Temperatur ein, dann gilt sie statt des Zeitplans.') : ''}</span>
 		{#if an}<button class="wd-btn h-12 shrink-0 px-4 text-[15px] font-semibold {sicher ? 'is-on' : ''}" onclick={beenden}>{sicher ? tr('Wirklich beenden?') : tr('Beenden')}</button>{/if}
 	</div>
 </div>

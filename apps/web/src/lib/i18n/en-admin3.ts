@@ -469,6 +469,7 @@ export const EN_ADMIN3: Record<string, string> = {
 	"Sollbereich {name}: ± {n} Grad": "Target range {name}: ± {n} degrees",
 	"Sollbereich {name}": "Target range {name}",
 	"Unten fertig, darüber zu heiß": "Done from the lower limit, too hot above",
+	"Kein Fühler aktiv. Sobald einer einen Wert liefert, erscheint hier seine Kammer.": "No probe active. As soon as one delivers a value, its chamber appears here.",
 	"Farbiger Rand": "Coloured border",
 	"Wie „Rahmen“": "Same as “Frame”",
 	"Stärke des Verlaufs": "Gradient strength",
