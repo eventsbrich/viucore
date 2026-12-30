@@ -566,7 +566,8 @@ export const WIDGETS: Record<string, WidgetDef> = {
 			{ key: 'toleranz', label: 'Erlaubte Abweichung (nur ohne Sollbereich)', kind: 'range', min: 0, max: 30, step: 1, def: 10, unit: '°' },
 			{ key: 'color', label: 'Farbe', kind: 'select', options: GLUT_FARBEN },
 			{ key: 'kernBogen', label: 'Kernfühler als innere Halbkreise', kind: 'select', options: opt(['', 'An'], ['nein', 'Aus']) },
-			{ key: 'kernFarbe', label: 'Farbe des ersten Kernfühlers', kind: 'select', options: GLUT_FARBEN, show: (p) => p.kernBogen !== 'nein' }
+			{ key: 'kernFarbe', label: 'Farbe des ersten Kernfühlers', kind: 'select', options: GLUT_FARBEN, show: (p) => p.kernBogen !== 'nein' },
+			{ key: 'zahlFarbe', label: 'Farbe der Zahlen', kind: 'select', options: opt(['', 'Wie der Halbkreis'], ['nein', 'Schriftfarbe']) }
 		],
 		component: GlutKammer
 	},

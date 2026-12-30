@@ -8,7 +8,7 @@
 	import { dauer } from './glut';
 	import { num, fmtNum, CARD, ACCENTS } from './util';
 
-	let { kammer = 'a', entity = '', toleranz = 10, color = 'orange', kernBogen = '', kernFarbe = 'lila', editing = false }: { kammer?: string; entity?: string; toleranz?: number | string; color?: string; kernBogen?: string; kernFarbe?: string; editing?: boolean } = $props();
+	let { kammer = 'a', entity = '', toleranz = 10, color = 'orange', kernBogen = '', kernFarbe = 'lila', zahlFarbe = '', editing = false }: { kammer?: string; entity?: string; toleranz?: number | string; color?: string; kernBogen?: string; kernFarbe?: string; zahlFarbe?: string; editing?: boolean } = $props();
 	const live = useLive();
 	onMount(glut.start);
 
@@ -50,6 +50,8 @@
 	// jeder Fühler hat seine Farbe, das Symbol in der Liste trägt dieselbe. Grün bleibt frei für „Ziel erreicht“
 	let kernFarben = $derived([kernFarbe, ...['lila', 'gelb', 'blau', 'orange'].filter((k) => k !== kernFarbe && k !== color)].map((k) => ACCENTS[k] ?? ACCENTS.lila));
 	const bogenFarbe = (i: number) => kernFarben[i];
+	// Zahlen tragen die Farbe ihres Halbkreises; ohne eigenen Halbkreis bleibt die Schriftfarbe
+	let bunt = $derived(zahlFarbe !== 'nein');
 	// Sollmarke mindestens 5° breit, damit auch ein einzelner Wert zu sehen ist
 	let marke = $derived.by(() => {
 		if (!soll) return null;
@@ -75,7 +77,7 @@
 			<path d={bogenPfad(b.r)} fill="none" stroke={istFertig(f) ? ACCENTS.gruen : bogenFarbe(i)} stroke-width={b.w} stroke-linecap="round" stroke-dasharray="{l} {l + 20}" stroke-dashoffset={l * (1 - kernAnteil(f.ist, f.ziel))} opacity={f.ist == null ? 0 : 1} style="transition:stroke-dashoffset 1s ease-out" />
 			{#if f.ziel}<path d={bogenPfad(b.r)} fill="none" stroke="var(--wd-fg)" stroke-width={b.w + 3} stroke-dasharray="3 {l * 2}" stroke-dashoffset={1.5 - kernAnteil(f.ziel, f.ziel) * l} />{/if}
 		{/each}
-		<text x="100" y="92" text-anchor="middle" fill="var(--wd-fg)" font-size={ZAHL[boegen]} font-weight="500" style="font-family:var(--font-mono)">{fmtNum(ist, 0)}</text>
+		<text x="100" y="92" text-anchor="middle" fill={bunt && ist != null ? c : 'var(--wd-fg)'} font-size={ZAHL[boegen]} font-weight="500" style="font-family:var(--font-mono)">{fmtNum(ist, 0)}</text>
 		<text x="100" y="110" text-anchor="middle" fill="rgba(var(--wd-rgb), .65)" font-size="13">°C</text>
 	</svg>
 	{#if kern.length}
@@ -86,7 +88,7 @@
 					<span class="flex min-w-0 items-center justify-center gap-1.5 text-[13px] leading-4">
 					<svg role="img" aria-label={f.typ === 'funk' ? tr('kabellos') : tr('mit Kabel')} class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={i < boegen ? (fertig ? ACCENTS.gruen : bogenFarbe(i)) : 'rgba(var(--wd-rgb), .65)'} stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d={FUEHLER_ICON[f.typ]} /></svg>
 					<span class="wd-sub min-w-0 truncate">{f.name}</span></span>
-					<span class="block text-[15px] leading-5 whitespace-nowrap tabular-nums" style="color:{fertig ? ACCENTS.gruen : 'var(--wd-fg)'}"><b class="font-semibold">{fertig ? '✓ ' : ''}{f.ist == null ? '–' : fmtNum(f.ist, 0) + '°'}</b>{#if f.ziel && !(fertig && kern.length === 3)}<span class="wd-sub">{` / ${f.ziel}°`}</span>{/if}</span>
+					<span class="block text-[15px] leading-5 whitespace-nowrap tabular-nums" style="color:{fertig ? ACCENTS.gruen : bunt && i < boegen ? bogenFarbe(i) : 'var(--wd-fg)'}"><b class="font-semibold">{fertig ? '✓ ' : ''}{f.ist == null ? '–' : fmtNum(f.ist, 0) + '°'}</b>{#if f.ziel && !(fertig && kern.length === 3)}<span class="wd-sub">{` / ${f.ziel}°`}</span>{/if}</span>
 					{#if f.garraum}<span class="wd-sub block truncate {kern.length === 3 ? 'text-[12px] tracking-tight' : 'text-[13px]'} leading-4 tabular-nums">{tr('Garraum')} {f.garIst == null ? '–' : fmtNum(f.garIst, 0) + '°'}</span>{/if}
 				</li>
 			{/each}
