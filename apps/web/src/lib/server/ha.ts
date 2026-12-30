@@ -392,8 +392,8 @@ class HaClient {
 		return ids.map((id) => this.states.get(id)).filter((s): s is HaState => !!s);
 	}
 
-	/** Verlauf einer Entität (Zahlenwerte), auf maxPoints Punkte verdichtet */
-	async history(entityId: string, hours: number, maxPoints = 240): Promise<{ t: number; v: number }[]> {
+	/** Verlauf einer Entität ohne Verdichtung, null = kein Zahlenwert (z. B. nicht erreichbar) */
+	async rohverlauf(entityId: string, hours: number): Promise<{ t: number; v: number | null }[]> {
 		const start = new Date(Date.now() - hours * 3600_000).toISOString();
 		const r = (await this.send({
 			type: 'history/history_during_period',
@@ -403,9 +403,12 @@ class HaClient {
 			no_attributes: true,
 			significant_changes_only: false
 		})) as Record<string, { s: string; lu: number }[]>;
-		const pts = (r[entityId] ?? [])
-			.map((p) => ({ t: p.lu * 1000, v: Number(p.s) }))
-			.filter((p) => Number.isFinite(p.v));
+		return (r[entityId] ?? [])
+			.map((p) => ({ t: p.lu * 1000, v: p.s !== '' && Number.isFinite(Number(p.s)) ? Number(p.s) : null }));
+	}
+	/** Verlauf einer Entität (Zahlenwerte), auf maxPoints Punkte verdichtet */
+	async history(entityId: string, hours: number, maxPoints = 240): Promise<{ t: number; v: number }[]> {
+		const pts = (await this.rohverlauf(entityId, hours)).filter((p): p is { t: number; v: number } => p.v != null);
 		if (pts.length <= maxPoints) return pts;
 		// in Zeitfenster aufteilen und mitteln
 		const t0 = Date.now() - hours * 3600_000;

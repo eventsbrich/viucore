@@ -6,7 +6,8 @@
 	import { glut } from '#lib/glutwerk.svelte.ts';
 	import { MANUELL_MAX, MANUELL_MIN, SPANNE, SPANNE_MAX, mitSpanne, parseSoll, sollText } from '#lib/glutwerk.ts';
 	import GlutTimer from './GlutTimer.svelte';
-	import { num, fmtNum, CARD, ACCENTS } from './util';
+	import { gradZahl } from './glut';
+	import { num, CARD, ACCENTS } from './util';
 
 	let { kammerAEntity = '', kammerBEntity = '', timerEntity = '', farbeA = 'orange', farbeB = 'tuerkis', w = 604, editing = false }: { kammerAEntity?: string; kammerBEntity?: string; timerEntity?: string; farbeA?: string; farbeB?: string; w?: number; editing?: boolean } = $props();
 	const live = useLive();
@@ -132,7 +133,7 @@
 		<div class="flex shrink-0 items-center justify-between gap-x-3 gap-y-2 {schmal ? 'flex-wrap' : ''}">
 			<div class="min-w-0 flex-1 {schmal ? 'basis-full' : ''}">
 				<span class="flex items-center gap-2"><i class="h-3 w-3 shrink-0 rounded-full" style="background:{f.farbe}"></i><span class="truncate text-[16px] font-semibold" style="color:var(--wd-fg)">{f.name}</span></span>
-				{#if f.mitIst || bereich(wert)}<span class="wd-sub block pl-5 text-[14px]">{#if f.mitIst}{tr('Ist')} {f.ist == null ? '–' : fmtNum(f.ist, 0) + ' °C'}{/if}{f.mitIst && bereich(wert) ? ' · ' : ''}{bereich(wert) ? tr('Soll') + ' ' + bereich(wert) : ''}</span>{/if}
+				{#if f.mitIst || bereich(wert)}<span class="wd-sub block pl-5 text-[14px]">{#if f.mitIst}{tr('Ist')} {f.ist == null ? '–' : gradZahl(f.ist, glut.plan.komma) + ' °C'}{/if}{f.mitIst && bereich(wert) ? ' · ' : ''}{bereich(wert) ? tr('Soll') + ' ' + bereich(wert) : ''}</span>{/if}
 			</div>
 			<div class="flex shrink-0 items-center gap-2" role="group" aria-label={tr('Solltemperatur {name}', { name: f.name })}>
 				<button class={RUND} aria-label={tr('5 Grad weniger')} onclick={() => stufe(f.ort, f.soll, -5)}>−</button>

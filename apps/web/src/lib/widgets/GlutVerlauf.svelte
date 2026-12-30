@@ -2,10 +2,12 @@
 	import { t as tr, gebiet } from '#lib/i18n.svelte.ts';
 	// Glutwerk-Verlauf: je Kammer Sollwerte (Band/gestrichelt) und Istwerte (Linie) auf gemeinsamer Zeitachse
 	import { onMount } from 'svelte';
+	import AkkuBild from './AkkuBild.svelte';
 	import { useLive } from '#lib/live.svelte.ts';
 	import { glut } from '#lib/glutwerk.svelte.ts';
 	import { abschnitte, mitZeit, sollBei, sollText } from '#lib/glutwerk.ts';
-	import { num, fmtNum, CARD, ACCENTS } from './util';
+	import { akkuText, gradZahl } from './glut';
+	import { num, CARD, ACCENTS } from './util';
 
 	let { kammerAEntity = '', kammerBEntity = '', farbeA = 'orange', farbeB = 'tuerkis', w = 900, h = 440 }: { kammerAEntity?: string; kammerBEntity?: string; farbeA?: string; farbeB?: string; w?: number; h?: number } = $props();
 	const live = useLive();
@@ -44,7 +46,10 @@
 		return mit.length ? mit : glut.plan.anzahl === 1 ? (['a'] as const) : (['a', 'b'] as const);
 	});
 	// Maße: gleich hohe Felder, darunter eine gemeinsame Zeitachse
-	const L = 46, R = 20, KOPF = 46, TITEL = 34, ACHSE = 26;
+	// Akku der kabellosen Fühler: eigene Zeile unter dem Titel, nur solange einer misst
+	let akkus = $derived((['a', 'b'] as const).flatMap((ort) => glut.kern(ort).filter((f) => f.akkuIst != null).map((f) => ({ ...f, kammer: ort === 'a' ? glut.plan.kammerA : glut.plan.kammerB }))));
+	const L = 46, R = 20, TITEL = 34, ACHSE = 26;
+	let KOPF = $derived(akkus.length ? 68 : 46);
 	let feldH = $derived(Math.max(50, (h - KOPF - ACHSE - orte.length * TITEL) / orte.length));
 	let breite = $derived(w - L - R);
 	const x = (t: number) => L + ((t - t0) / Math.max(1, t1 - t0)) * breite;
@@ -105,13 +110,18 @@
 				<span class="flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><path d="M0 3h22" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4" /></svg>{tr('Soll')}</span>
 			</span>
 		</div>
+		{#if akkus.length}
+			<div class="wd-sub absolute top-[38px] right-5 left-5 flex h-6 items-center gap-5 overflow-hidden text-[14px] whitespace-nowrap tabular-nums" aria-label={tr('Akku der kabellosen Fühler')} role="group">
+				{#each akkus as f, i (i)}<span class="flex min-w-0 items-center gap-1.5"><AkkuBild prozent={f.akkuIst!} /><span class="truncate">{f.kammer} · {f.name}</span><b class="font-semibold" style="color:var(--wd-fg)">{akkuText(f)}</b></span>{/each}
+			</div>
+		{/if}
 		<svg role="img" aria-label={tr('Soll- und Isttemperatur im Zeitplan')} width={w} height={h} viewBox="0 0 {w} {h}" class="absolute inset-0 h-full w-full" onpointerdown={zeige} onpointermove={(e) => e.pointerType === 'mouse' && zeige(e)} onpointerleave={(e) => e.pointerType === 'mouse' && (wahl = null)}>
 			{#each felder as f (f.ort)}
 				{@const s = sollBei(f.soll, zeitpunkt)}
 				{@const ist = wahl == null ? f.jetztWert : istBei(f.punkte, wahl)}
 				<circle cx={L + 5} cy={f.oben - 16} r="5" fill={f.farbe} />
 				<text x={L + 17} y={f.oben - 11} fill="var(--wd-fg)" font-size="15" font-weight="600">{f.name}</text>
-				<text x={w - R} y={f.oben - 11} text-anchor="end" fill="rgba(var(--wd-rgb), .7)" font-size="14">{tr('Ist')} <tspan fill="var(--wd-fg)" font-size="17" font-weight="600">{ist == null ? '–' : fmtNum(ist, 0) + ' °C'}</tspan><tspan dx="16">{tr('Soll')}</tspan> <tspan fill="var(--wd-fg)" font-size="17" font-weight="600">{s ? sollText(s) : '–'}</tspan></text>
+				<text x={w - R} y={f.oben - 11} text-anchor="end" fill="rgba(var(--wd-rgb), .7)" font-size="14">{tr('Ist')} <tspan fill="var(--wd-fg)" font-size="17" font-weight="600">{ist == null ? '–' : gradZahl(ist, glut.plan.komma) + ' °C'}</tspan><tspan dx="16">{tr('Soll')}</tspan> <tspan fill="var(--wd-fg)" font-size="17" font-weight="600">{s ? sollText(s) : '–'}</tspan></text>
 				{#each [0, max / 2, max] as v (v)}
 					<path d="M{L} {y(v, f.oben)}H{w - R}" stroke="rgba(var(--wd-rgb), .12)" />
 					<text x={L - 8} y={y(v, f.oben) + 4} text-anchor="end" fill="rgba(var(--wd-rgb), .6)" font-size="12">{v}°</text>

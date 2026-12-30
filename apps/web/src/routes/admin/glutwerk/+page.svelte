@@ -30,7 +30,7 @@
 	/** Anzahl der Kernfühler einer Kammer ändern: vorhandene behalten, neue leer anhängen */
 	function setzeFuehler(ort: 'a' | 'b', n: number) {
 		const hier = kammern.fuehler.filter((f) => f.ort === ort).slice(0, n);
-		while (hier.length < n) hier.push({ ort, name: '', typ: 'kabel', entity: '', garraum: '', ziel: 0 });
+		while (hier.length < n) hier.push({ ort, name: '', typ: 'kabel', entity: '', garraum: '', akku: '', ziel: 0 });
 		kammern.fuehler = [...kammern.fuehler.filter((f) => f.ort !== ort), ...hier];
 	}
 	let fuehler = $derived<('kammerA' | 'kammerB')[]>(data.kammern.anzahl === 1 ? ['kammerA'] : ['kammerA', 'kammerB']);
@@ -193,6 +193,7 @@
 		{#if kammern.anzahl === 2}<label class="grid gap-1 text-sm">{tr('Name der Kammer 2')}<input class="{FIELD} w-full min-w-0" bind:value={kammern.kammerB} maxlength="30" required /></label>{/if}
 		<label class="grid gap-1 text-sm sm:col-start-1">{tr('Sollbereich (± °C)')}<input type="number" min="0" max={SPANNE_MAX} class="{FIELD} w-full min-w-0" bind:value={kammern.spanne} required /></label>
 		<p class="{HINT} sm:col-span-2">{tr('Aus 150 °C wird bei ± 10 der Bereich 140–160 °C. Eingetragene Bereiche wie 110-120 bleiben. 0 zeigt feste Werte.')}</p>
+		<label class="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" bind:checked={kammern.komma} />{tr('Temperaturen mit einer Kommastelle anzeigen')}</label>
 		{#each kammern.anzahl === 1 ? KAMMER_A : KAMMER_AB as ort (ort)}
 			{@const feld = ort === 'a' ? 'sensorA' : 'sensorB'}
 			<div class="grid min-w-0 grid-cols-1 content-start gap-1 text-sm">{tr('Temperaturfühler {name}', { name: ort === 'a' ? kammern.kammerA : kammern.kammerB })}
@@ -230,6 +231,13 @@
 							{tr('Sensor Garraum (Griff, optional)')}
 							<EntityPicker value={f.garraum ?? ''} domains={['sensor', 'input_number', 'number']} onpick={(id) => (f.garraum = id)} />
 						</div>
+						{#if f.typ === 'funk'}
+							<div class="grid min-w-0 grid-cols-1 gap-1 sm:col-span-2 lg:col-span-1 lg:col-start-3">
+								{tr('Sensor Akku (%, optional)')}
+								<EntityPicker value={f.akku ?? ''} domains={['sensor', 'input_number', 'number']} onpick={(id) => (f.akku = id)} />
+								<p class={HINT}>{tr('Die Restlaufzeit wird nach etwa 35 Minuten Betrieb aus dem Verlauf geschätzt.')}</p>
+							</div>
+						{/if}
 					</div>
 				{/each}
 			</fieldset>

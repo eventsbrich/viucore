@@ -4,6 +4,7 @@ import { getSetting, setSetting } from './db';
 import { LEER, MANUELL_MAX, MANUELL_MIN, SPANNE, SPANNE_MAX, aufZiel, einzigeKammer, mitSpanne, mitZeit, pruefe, terminiere, verschiebeAb, wartePunkt, zielOk, parseSoll, START_MAX, type Startart, type Glutwerk, type ManuellSchritt, type PlanStat, type RezeptListe, type Schritt } from '../glutwerk';
 import { GRUNDREZEPTE } from '../glutrezepte';
 import { getFuehler, getKammern, messwert } from './glutkammern';
+import { restlaufzeit } from './glutakku';
 
 const KEY = 'glutwerk';
 const WARTEN = 'glutwerk_warten';
@@ -228,12 +229,18 @@ export const beendeTest = () => void (test = null);
 /** Was die Widgets zeigen: manueller Modus oder aktiver Plan – oder während eines Testlaufs der Testplan */
 export function glutAnzeige() {
 	const t = getTest();
-	const fuehler = getFuehler().map((f) => ({ ...f, ist: messwert(f.entity), garIst: messwert(f.garraum ?? '') }));
+	const komma = getKammern().komma === true;
+	const fuehler = getFuehler().map((f) => {
+		const ist = messwert(f.entity), garIst = messwert(f.garraum ?? '');
+		// der Akkusensor behält seinen letzten Wert noch lange, nachdem der Fühler aus ist
+		const an = !!f.akku && (ist != null || garIst != null);
+		return { ...f, ist, garIst, akkuIst: an ? messwert(f.akku!) : null, akkuMin: an ? restlaufzeit(f.akku!) : null };
+	});
 	if (!t) {
 		const plan = getLaufend();
 		const w = plan.manuell ? null : wartet();
-		return { ...plan, fuehler, ...(w && { warten: { ort: w.ort, ab: w.ab, ist: w.ist } }) };
+		return { ...plan, fuehler, komma, ...(w && { warten: { ort: w.ort, ab: w.ab, ist: w.ist } }) };
 	}
 	const p = holePlan(t.id);
-	return { ...alsBereich(p), fuehler, datum: p.datum || new Date().toLocaleDateString('sv'), test: { vergangen: t.vergangen, dauer: t.dauer } };
+	return { ...alsBereich(p), fuehler, komma, datum: p.datum || new Date().toLocaleDateString('sv'), test: { vergangen: t.vergangen, dauer: t.dauer } };
 }

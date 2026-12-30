@@ -45,13 +45,13 @@ export function saveKammern(roh: Partial<GlutKammern>) {
 		liste.filter((f) => f?.ort === ort).slice(0, FUEHLER_MAX).map((f, i): Kernfuehler => {
 			const ziel = Math.round(Number(f.ziel) || 0);
 			if (ziel && (ziel < 40 || ziel > 110)) throw new Error('Die Zieltemperatur eines Kernfühlers muss zwischen 40 und 110 °C liegen.');
-			return { ort, name: txt(f.name) || `Fühler ${i + 1}`, typ: f.typ === 'funk' ? 'funk' : 'kabel', entity: sensor(f.entity), garraum: sensor(f.garraum), ziel };
+			return { ort, name: txt(f.name) || `Fühler ${i + 1}`, typ: f.typ === 'funk' ? 'funk' : 'kabel', entity: sensor(f.entity), garraum: sensor(f.garraum), akku: f.typ === 'funk' ? sensor(f.akku) : '', ziel };
 		})
 	);
 	const randGrad = Math.min(80, Math.max(0, Math.round(Number(roh.randGrad ?? 5)) || 0));
 	const belegt = fuehler.flatMap((f) => [f.entity, f.garraum]).filter(Boolean);
 	if (new Set(belegt).size < belegt.length) throw new Error('Jeder Messbereich eines Kernfühlers braucht einen eigenen Sensor.');
-	setSetting(KEY, { anzahl, kammerA, kammerB, fuehler, sensorA: sensor(roh.sensorA), sensorB: sensor(roh.sensorB), rand: roh.rand !== false, randGrad } satisfies GlutKammern);
+	setSetting(KEY, { anzahl, kammerA, kammerB, fuehler, sensorA: sensor(roh.sensorA), sensorB: sensor(roh.sensorB), rand: roh.rand !== false, randGrad, komma: roh.komma === true } satisfies GlutKammern);
 }
 /** Kernfühler der vorhandenen Kammern */
 export function getFuehler(): Kernfuehler[] {

@@ -1,4 +1,14 @@
-import { t as tr } from '#lib/i18n.svelte.ts';
+import { gebiet, t as tr } from '#lib/i18n.svelte.ts';
+
+/** Temperatur ohne Einheit; mit Kommastelle immer eine, damit die Zahl nicht in der Breite springt */
+export const gradZahl = (v: number | null, komma = false): string => (v == null ? '–' : v.toLocaleString(gebiet(), { minimumFractionDigits: komma ? 1 : 0, maximumFractionDigits: komma ? 1 : 0 }));
+
+/** Akkustand eines kabellosen Fühlers mit geschätzter Restlaufzeit: „83 % · ~2,5 Std“ */
+export function akkuText(f: { akkuIst?: number | null; akkuMin?: number | null }): string {
+	const m = f.akkuMin;
+	const rest = m == null ? '' : m < 90 ? tr('{m} Min', { m: Math.max(5, Math.round(m / 5) * 5) }) : m > 24 * 60 ? tr('{h} Std', { h: '24+' }) : tr('{h} Std', { h: (Math.round(m / 30) / 2).toLocaleString(gebiet()) });
+	return `${Math.round(f.akkuIst ?? 0)} %${rest ? ` · ~${rest}` : ''}`;
+}
 
 /** Restzeit für die Glutwerk-Widgets: „25 Min“, „2 Std 10 Min“, „3 Tagen“ */
 export function dauer(ms: number): string {

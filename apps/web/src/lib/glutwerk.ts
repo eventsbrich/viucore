@@ -22,7 +22,8 @@ export interface Glutwerk {
 	zutaten: string; // eine je Zeile
 	zubereitung: string; // ein Absatz je Zeile
 	anzahl?: 1 | 2; // nur in der Anzeige: Zahl der Kammern
-	fuehler?: (Kernfuehler & { ist: number | null; garIst: number | null })[]; // nur in der Anzeige: Kern- und Garraumtemperatur mit Messwert
+	fuehler?: (Kernfuehler & { ist: number | null; garIst: number | null; akkuIst?: number | null; akkuMin?: number | null })[]; // nur in der Anzeige: Messwerte, Akkustand in % und geschätzte Restlaufzeit in Minuten
+	komma?: boolean; // nur in der Anzeige: Temperaturen mit einer Nachkommastelle
 	spanne?: number; // nur in der Anzeige: Breite des Sollbereichs (± °C) um feste Sollwerte
 	warten?: { ort: 'a' | 'b'; ab: number; ist: number | null }; // nur in der Anzeige: Rezept wartet auf die Solltemperatur
 	manuell?: { seit: number }; // nur in der Anzeige: Sollwerte kommen vom Tablet statt aus dem Zeitplan
@@ -45,6 +46,7 @@ export interface GlutKammern {
 	sensorB: string;
 	rand: boolean; // Tablets blinken am Rand rot, wenn eine Kammer zu heiß ist
 	randGrad: number; // erst ab so viel Grad über dem Sollbereich
+	komma?: boolean; // Temperaturen mit einer Nachkommastelle anzeigen
 }
 /** Kerntemperaturfühler im Grillgut, fest einer Kammer zugeordnet */
 export interface Kernfuehler {
@@ -53,6 +55,7 @@ export interface Kernfuehler {
 	typ: 'kabel' | 'funk';
 	entity: string; // Kern (Spitze), '' = noch nicht verbunden
 	garraum?: string; // zweiter Messbereich am Griff: Garraum direkt am Fleisch, '' = hat der Fühler nicht
+	akku?: string; // nur kabellos: Sensor für den Akkustand in %
 	ziel: number; // Kerntemperatur in °C, 0 = ohne Ziel
 }
 export const FUEHLER_MAX = 4; // je Kammer

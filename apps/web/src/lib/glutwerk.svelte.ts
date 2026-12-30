@@ -27,7 +27,7 @@ class Stand {
 		const a = abschnitte(mitZeit(this.plan), ort);
 		const anteil = a.length ? Math.min(1, Math.max(0, (this.jetzt - a[0].von) / (a.at(-1)!.bis - a[0].von))) : 0;
 		const kammer = this.testVerlauf(ort)?.at(-1)?.v ?? null;
-		return hier.map((f) => ({ ...f, garIst: f.garraum && kammer != null ? Math.round(kammer) : null, ist: Math.round(8 + ((f.ziel || 74) - 8) * anteil ** 0.6) }));
+		return hier.map((f) => ({ ...f, garIst: f.garraum && kammer != null ? Math.round(kammer) : null, ist: Math.round(8 + ((f.ziel || 74) - 8) * anteil ** 0.6), ...(f.akku && { akkuIst: Math.round(90 - 40 * anteil), akkuMin: Math.round(600 - 300 * anteil) }) }));
 	};
 
 	private ticken = () => {

@@ -5,8 +5,9 @@
 	import { useLive } from '#lib/live.svelte.ts';
 	import { glut } from '#lib/glutwerk.svelte.ts';
 	import { abschnitte, abweichung, mitZeit, sollBei, sollText } from '#lib/glutwerk.ts';
-	import { dauer } from './glut';
-	import { num, fmtNum, CARD, ACCENTS } from './util';
+	import AkkuBild from './AkkuBild.svelte';
+	import { akkuText, dauer, gradZahl } from './glut';
+	import { num, CARD, ACCENTS } from './util';
 
 	let { kammer = 'a', entity = '', toleranz = 10, color = 'orange', kernBogen = '', kernFarbe = 'lila', zahlFarbe = '', editing = false }: { kammer?: string; entity?: string; toleranz?: number | string; color?: string; kernBogen?: string; kernFarbe?: string; zahlFarbe?: string; editing?: boolean } = $props();
 	const live = useLive();
@@ -51,6 +52,10 @@
 	let kernFarben = $derived([kernFarbe, ...['lila', 'gelb', 'blau', 'orange'].filter((k) => k !== kernFarbe && k !== color)].map((k) => ACCENTS[k] ?? ACCENTS.lila));
 	const bogenFarbe = (i: number) => kernFarben[i];
 	// Zahlen tragen die Farbe ihres Halbkreises; ohne eigenen Halbkreis bleibt die Schriftfarbe
+	let komma = $derived(glut.plan.komma === true);
+	// Nachkommastelle kleiner, sonst stößt die Zahl an die inneren Halbkreise
+	let ganz = $derived(komma ? gradZahl(ist, true).slice(0, ist == null ? undefined : -2) : gradZahl(ist));
+	let nach = $derived(komma && ist != null ? gradZahl(ist, true).slice(-2) : '');
 	let bunt = $derived(zahlFarbe !== 'nein');
 	// Sollmarke mindestens 5° breit, damit auch ein einzelner Wert zu sehen ist
 	let marke = $derived.by(() => {
@@ -66,7 +71,7 @@
 		<span class="wd-label truncate text-[15px]">{#if glut.test}<span class="mr-2 rounded-full px-2 py-0.5 text-[12px] font-semibold" style="background:#ffb878;color:#1d1a33">{tr('Testlauf')}</span>{/if}{name}</span>
 		<span class="wd-sub shrink-0 text-[14px]">{tr('Soll')} <b class="text-[16px]" style="color:var(--wd-fg)">{soll ? sollText(soll) : '–'}</b></span>
 	</div>
-	<svg role="img" aria-label="{name}: {tr('Ist')} {fmtNum(ist, 0)} °C, {tr('Soll')} {soll ? sollText(soll) : '–'}" viewBox="0 0 200 116" class="min-h-0 w-full max-w-[260px] flex-1">
+	<svg role="img" aria-label="{name}: {tr('Ist')} {gradZahl(ist, komma)} °C, {tr('Soll')} {soll ? sollText(soll) : '–'}" viewBox="0 0 200 116" class="min-h-0 w-full max-w-[260px] flex-1">
 		<path d="M14 106 A86 86 0 0 1 186 106" fill="none" stroke="rgba(var(--wd-rgb), .12)" stroke-width="14" stroke-linecap="round" />
 		<path d="M14 106 A86 86 0 0 1 186 106" fill="none" stroke={c} stroke-width="14" stroke-linecap="round" stroke-dasharray="{LEN} {LEN + 20}" stroke-dashoffset={LEN * (1 - anteil(ist ?? 0))} opacity={ist == null ? 0 : 1} style="transition:stroke-dashoffset 1s ease-out" />
 		{#if marke}<path d="M14 106 A86 86 0 0 1 186 106" fill="none" stroke={soll && soll.hi > soll.lo ? ACCENTS.gruen : 'var(--wd-fg)'} stroke-width="22" stroke-dasharray="{(marke.bis - marke.von) * LEN} {LEN * 2}" stroke-dashoffset={-marke.von * LEN} opacity={soll && soll.hi > soll.lo ? 0.6 : 0.85} />{/if}
@@ -77,7 +82,7 @@
 			<path d={bogenPfad(b.r)} fill="none" stroke={istFertig(f) ? ACCENTS.gruen : bogenFarbe(i)} stroke-width={b.w} stroke-linecap="round" stroke-dasharray="{l} {l + 20}" stroke-dashoffset={l * (1 - kernAnteil(f.ist, f.ziel))} opacity={f.ist == null ? 0 : 1} style="transition:stroke-dashoffset 1s ease-out" />
 			{#if f.ziel}<path d={bogenPfad(b.r)} fill="none" stroke="var(--wd-fg)" stroke-width={b.w + 3} stroke-dasharray="3 {l * 2}" stroke-dashoffset={1.5 - kernAnteil(f.ziel, f.ziel) * l} />{/if}
 		{/each}
-		<text x="100" y="92" text-anchor="middle" fill={bunt && ist != null ? c : 'var(--wd-fg)'} font-size={ZAHL[boegen]} font-weight="500" style="font-family:var(--font-mono)">{fmtNum(ist, 0)}</text>
+		<text x="100" y="92" text-anchor="middle" fill={bunt && ist != null ? c : 'var(--wd-fg)'} font-size={ZAHL[boegen] * (komma ? 0.86 : 1)} font-weight="500" style="font-family:var(--font-mono)">{ganz}{#if nach}<tspan font-size={ZAHL[boegen] * 0.55}>{nach}</tspan>{/if}</text>
 		<text x="100" y="110" text-anchor="middle" fill="rgba(var(--wd-rgb), .65)" font-size="13">°C</text>
 	</svg>
 	{#if kern.length}
@@ -88,8 +93,9 @@
 					<span class="flex min-w-0 items-center justify-center gap-1.5 text-[13px] leading-4">
 					<svg role="img" aria-label={f.typ === 'funk' ? tr('kabellos') : tr('mit Kabel')} class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={i < boegen ? (fertig ? ACCENTS.gruen : bogenFarbe(i)) : 'rgba(var(--wd-rgb), .65)'} stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d={FUEHLER_ICON[f.typ]} /></svg>
 					<span class="wd-sub min-w-0 truncate">{f.name}</span></span>
-					<span class="block text-[15px] leading-5 whitespace-nowrap tabular-nums" style="color:{fertig ? ACCENTS.gruen : bunt && i < boegen ? bogenFarbe(i) : 'var(--wd-fg)'}"><b class="font-semibold">{fertig ? '✓ ' : ''}{f.ist == null ? '–' : fmtNum(f.ist, 0) + '°'}</b>{#if f.ziel && !(fertig && kern.length === 3)}<span class="wd-sub">{` / ${f.ziel}°`}</span>{/if}</span>
-					{#if f.garraum}<span class="wd-sub block truncate {kern.length === 3 ? 'text-[12px] tracking-tight' : 'text-[13px]'} leading-4 tabular-nums">{tr('Garraum')} {f.garIst == null ? '–' : fmtNum(f.garIst, 0) + '°'}</span>{/if}
+					<span class="block text-[15px] leading-5 whitespace-nowrap tabular-nums" style="color:{fertig ? ACCENTS.gruen : bunt && i < boegen ? bogenFarbe(i) : 'var(--wd-fg)'}"><b class="font-semibold">{fertig ? '✓ ' : ''}{f.ist == null ? '–' : gradZahl(f.ist, komma) + '°'}</b>{#if f.ziel && !(fertig && kern.length === 3)}<span class="wd-sub">{` / ${f.ziel}°`}</span>{/if}</span>
+					{#if f.garraum}<span class="wd-sub block truncate {kern.length === 3 ? 'text-[12px] tracking-tight' : 'text-[13px]'} leading-4 tabular-nums">{tr('Garraum')} {f.garIst == null ? '–' : gradZahl(f.garIst, komma) + '°'}</span>{/if}
+					{#if f.akkuIst != null}<span class="wd-sub flex items-center justify-center gap-1 {kern.length === 3 ? 'text-[12px] tracking-tight' : 'text-[13px]'} leading-4 whitespace-nowrap tabular-nums"><span class="sr-only">{tr('Akku')}</span>{#if kern.length < 3}<AkkuBild prozent={f.akkuIst} />{/if}{akkuText(f)}</span>{/if}
 				</li>
 			{/each}
 		</ul>
