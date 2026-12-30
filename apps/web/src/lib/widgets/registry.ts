@@ -602,7 +602,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		component: GlutRezepte
 	},
 	glutmanuell: {
-		type: 'glutmanuell', group: 'Steuerung', name: 'Glutwerk: Manuell', description: 'Solltemperaturen beider Kammern und Grill-Timer direkt am Tablet einstellen, ohne Zeitplan',
+		type: 'glutmanuell', group: 'Steuerung', name: 'Glutwerk: Manuell', description: 'Solltemperaturen der Kammern und aktiven Kernfühler und Grill-Timer direkt am Tablet einstellen, ohne Zeitplan',
 		icon: ICONS.flamme, size: { w: 604, h: 420 }, defaults: { farbeA: 'orange', farbeB: 'tuerkis' },
 		fields: [
 			{ key: 'kammerAEntity', label: 'Temperatur Kammer 1', kind: 'entity', domains: SENSORS, optional: true },

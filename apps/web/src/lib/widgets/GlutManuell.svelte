@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import { useLive } from '#lib/live.svelte.ts';
 	import { glut } from '#lib/glutwerk.svelte.ts';
-	import { MANUELL_MAX, MANUELL_MIN, SPANNE, SPANNE_MAX, mitSpanne, parseSoll, sollText } from '#lib/glutwerk.ts';
+	import { KERN_MAX, KERN_MIN, MANUELL_MAX, MANUELL_MIN, SPANNE, SPANNE_MAX, mitSpanne, parseSoll, sollText } from '#lib/glutwerk.ts';
 	import GlutTimer from './GlutTimer.svelte';
 	import { gradZahl } from './glut';
 	import { num, CARD, ACCENTS } from './util';
@@ -13,10 +13,12 @@
 	const live = useLive();
 	type Kammer = 'a' | 'b';
 
-	let entwurf = $state<Partial<Record<Kammer, number>>>({}); // getippt, aber noch nicht gesendet
+	const istKammer = (key: string): key is Kammer => key === 'a' || key === 'b'; // sonst Sensor eines Kernfühlers
+
+	let entwurf = $state<Record<string, number | undefined>>({}); // getippt, aber noch nicht gesendet
 	let fehler = $state('');
 	let sicher = $state(false); // „Beenden“ braucht einen zweiten Tipp
-	const warten: Partial<Record<Kammer, ReturnType<typeof setTimeout>>> = {};
+	const warten: Record<string, ReturnType<typeof setTimeout>> = {};
 	let sicherUhr: ReturnType<typeof setTimeout> | undefined;
 	onMount(() => {
 		const stop = glut.start();
@@ -24,7 +26,7 @@
 			stop();
 			clearTimeout(sicherUhr);
 			// Fenster direkt nach dem Tippen geschlossen: Wert trotzdem noch setzen
-			for (const ort of ['a', 'b'] as const) if (warten[ort]) void senden(ort);
+			for (const key of Object.keys(warten)) void senden(key);
 			if (spanneUhr) void spanneSenden();
 		};
 	});
@@ -56,9 +58,10 @@
 		return b ? sollText(b) : '';
 	};
 	let an = $derived(!!glut.plan.manuell);
-	let felder = $derived(
+	let kammern = $derived(
 		(glut.plan.anzahl === 1 ? (['a'] as const) : (['a', 'b'] as const)).map((ort) => ({
-			ort,
+			key: ort as string,
+			kern: false,
 			name: ort === 'a' ? glut.plan.kammerA : glut.plan.kammerB,
 			farbe: ACCENTS[ort === 'a' ? farbeA : farbeB] ?? ACCENTS.orange,
 			ist: num(live.get(ort === 'a' ? kammerAEntity : kammerBEntity)),
@@ -66,37 +69,46 @@
 			soll: an ? mitte(glut.plan.schritte.findLast((s) => s.ort === ort)?.soll ?? '') : ''
 		}))
 	);
-	const klemme = (n: number) => Math.max(MANUELL_MIN, Math.min(MANUELL_MAX, Math.round(n)));
+	// unter jeder Kammer ihre Kernfühler, die gerade Werte liefern
+	let felder = $derived(
+		kammern.flatMap((k) => [
+			k,
+			...(glut.plan.fuehler ?? [])
+				.filter((f) => f.ort === k.key && f.entity && f.ist != null)
+				.map((f) => ({ key: f.entity, kern: true, name: f.name, farbe: k.farbe, ist: f.ist, mitIst: true, soll: f.ziel ? String(f.ziel) : '' }))
+		])
+	);
+	const klemme = (key: string, n: number) => (istKammer(key) ? Math.max(MANUELL_MIN, Math.min(MANUELL_MAX, Math.round(n))) : Math.max(KERN_MIN, Math.min(KERN_MAX, Math.round(n))));
 
-	async function senden(ort: Kammer) {
-		clearTimeout(warten[ort]);
-		delete warten[ort];
-		const soll = entwurf[ort];
+	async function senden(key: string) {
+		clearTimeout(warten[key]);
+		delete warten[key];
+		const soll = entwurf[key];
 		if (soll == null) return;
-		fehler = await glut.sende({ ort, soll });
-		if (entwurf[ort] === soll) delete entwurf[ort];
+		fehler = await glut.sende(istKammer(key) ? { ort: key, soll } : { fuehler: key, ziel: soll });
+		if (entwurf[key] === soll) delete entwurf[key];
 	}
 	/** Stufenknöpfe: sofort anzeigen, erst nach kurzer Pause senden */
-	function stufe(ort: Kammer, soll: string, d: number) {
+	function stufe(key: string, soll: string, d: number) {
 		if (editing) return;
-		const war = entwurf[ort] ?? (Number(soll) || null);
-		entwurf[ort] = war == null ? 120 : klemme(war + d);
-		clearTimeout(warten[ort]);
-		warten[ort] = setTimeout(() => senden(ort), 900);
+		const war = entwurf[key] ?? (Number(soll) || null);
+		entwurf[key] = war == null ? (istKammer(key) ? 120 : 70) : klemme(key, war + d);
+		clearTimeout(warten[key]);
+		warten[key] = setTimeout(() => senden(key), 900);
 	}
-	function eingabe(ort: Kammer, el: HTMLInputElement, bisher: string) {
+	function eingabe(key: string, el: HTMLInputElement, bisher: string) {
 		const n = Number(el.value.replace(/[^\d]/g, ''));
 		if (editing || !n) return void (el.value = bisher);
-		entwurf[ort] = klemme(n);
-		el.value = String(entwurf[ort]);
-		void senden(ort);
+		entwurf[key] = klemme(key, n);
+		el.value = String(entwurf[key]);
+		void senden(key);
 	}
-	async function aus(ort: Kammer) {
+	async function aus(key: string) {
 		if (editing) return;
-		clearTimeout(warten[ort]);
-		delete warten[ort];
-		delete entwurf[ort];
-		fehler = await glut.sende({ ort, soll: 'aus' });
+		clearTimeout(warten[key]);
+		delete warten[key];
+		delete entwurf[key];
+		fehler = await glut.sende(istKammer(key) ? { ort: key, soll: 'aus' } : { fuehler: key, ziel: 0 });
 	}
 	async function beenden() {
 		if (editing) return;
@@ -128,18 +140,21 @@
 		<span class="wd-sub shrink-0 text-[14px]">{glut.fehler ? tr('Glutwerk nicht erreichbar') : an ? tr('an seit {zeit}', { zeit: zeit(glut.plan.manuell!.seit) }) : tr('aus')}</span>
 	</div>
 
-	{#each felder as f (f.ort)}
-		{@const wert = entwurf[f.ort] ?? f.soll}
+	{#each felder as f (f.key)}
+		{@const wert = entwurf[f.key] ?? f.soll}
+		{@const sollName = f.kern ? tr('Zieltemperatur {name}', { name: f.name }) : tr('Solltemperatur {name}', { name: f.name })}
+		{@const grad = f.kern ? 1 : 5}
+		{@const sollZeile = f.kern ? (wert ? `${tr('Ziel')} ${wert} °C` : '') : bereich(wert) ? `${tr('Soll')} ${bereich(wert)}` : ''}
 		<div class="flex shrink-0 items-center justify-between gap-x-3 gap-y-2 {schmal ? 'flex-wrap' : ''}">
-			<div class="min-w-0 flex-1 {schmal ? 'basis-full' : ''}">
-				<span class="flex items-center gap-2"><i class="h-3 w-3 shrink-0 rounded-full" style="background:{f.farbe}"></i><span class="truncate text-[16px] font-semibold" style="color:var(--wd-fg)">{f.name}</span></span>
-				{#if f.mitIst || bereich(wert)}<span class="wd-sub block pl-5 text-[14px]">{#if f.mitIst}{tr('Ist')} {f.ist == null ? '–' : gradZahl(f.ist, glut.plan.komma) + ' °C'}{/if}{f.mitIst && bereich(wert) ? ' · ' : ''}{bereich(wert) ? tr('Soll') + ' ' + bereich(wert) : ''}</span>{/if}
+			<div class="min-w-0 flex-1 {schmal ? 'basis-full' : ''} {f.kern ? 'pl-5' : ''}">
+				<span class="flex items-center gap-2"><i class="h-3 w-3 shrink-0 rounded-full" style={f.kern ? `border:2.5px solid ${f.farbe}` : `background:${f.farbe}`}></i><span class="truncate text-[16px] font-semibold" style="color:var(--wd-fg)">{f.name}</span></span>
+				{#if f.mitIst || sollZeile}<span class="wd-sub block pl-5 text-[14px]">{#if f.mitIst}{tr('Ist')} {f.ist == null ? '–' : gradZahl(f.ist, glut.plan.komma) + ' °C'}{/if}{f.mitIst && sollZeile ? ' · ' : ''}{sollZeile}</span>{/if}
 			</div>
-			<div class="flex shrink-0 items-center gap-2" role="group" aria-label={tr('Solltemperatur {name}', { name: f.name })}>
-				<button class={RUND} aria-label={tr('5 Grad weniger')} onclick={() => stufe(f.ort, f.soll, -5)}>−</button>
-				<input class={ZAHL} style="color:var(--wd-fg)" inputmode="numeric" enterkeyhint="done" maxlength="3" value={wert === 'aus' ? '' : wert} placeholder={wert === 'aus' ? tr('aus') : '– °C'} aria-label={tr('Solltemperatur {name}', { name: f.name })} onfocus={(e) => e.currentTarget.select()} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onchange={(e) => eingabe(f.ort, e.currentTarget, String(wert === 'aus' ? '' : wert))} />
-				<button class={RUND} aria-label={tr('5 Grad mehr')} onclick={() => stufe(f.ort, f.soll, 5)}>+</button>
-				<button class="wd-btn h-12 px-4 text-[15px] font-semibold disabled:opacity-40" disabled={!wert || wert === 'aus'} onclick={() => aus(f.ort)}>{tr('Aus')}</button>
+			<div class="flex shrink-0 items-center gap-2" role="group" aria-label={sollName}>
+				<button class={RUND} aria-label={tr('{n} Grad weniger', { n: grad })} onclick={() => stufe(f.key, f.soll, -grad)}>−</button>
+				<input class={ZAHL} style="color:var(--wd-fg)" inputmode="numeric" enterkeyhint="done" maxlength="3" value={wert === 'aus' ? '' : wert} placeholder={wert === 'aus' ? tr('aus') : '– °C'} aria-label={sollName} onfocus={(e) => e.currentTarget.select()} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onchange={(e) => eingabe(f.key, e.currentTarget, String(wert === 'aus' ? '' : wert))} />
+				<button class={RUND} aria-label={tr('{n} Grad mehr', { n: grad })} onclick={() => stufe(f.key, f.soll, grad)}>+</button>
+				<button class="wd-btn h-12 px-4 text-[15px] font-semibold disabled:opacity-40" disabled={!wert || wert === 'aus'} onclick={() => aus(f.key)}>{tr('Aus')}</button>
 			</div>
 		</div>
 	{/each}

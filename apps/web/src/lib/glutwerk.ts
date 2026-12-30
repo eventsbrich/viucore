@@ -58,6 +58,8 @@ export interface Kernfuehler {
 	akku?: string; // nur kabellos: Sensor für den Akkustand in %
 	ziel: number; // Kerntemperatur in °C, 0 = ohne Ziel
 }
+export const KERN_MIN = 40;
+export const KERN_MAX = 110;
 export const FUEHLER_MAX = 4; // je Kammer
 export const LEER: Glutwerk = { id: '', name: 'Glutwerk', datum: '', kammerA: 'Kammer 1', kammerB: 'Kammer 2', schritte: [], portionen: '', zutaten: '', zubereitung: '' };
 

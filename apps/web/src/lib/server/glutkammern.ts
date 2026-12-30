@@ -2,7 +2,7 @@
 import { getSetting, setSetting } from './db';
 import { ha } from './ha';
 import { db } from './db';
-import { FUEHLER_MAX, LEER, type Glutwerk, type GlutKammern, type Kernfuehler } from '../glutwerk';
+import { FUEHLER_MAX, KERN_MAX, KERN_MIN, LEER, type Glutwerk, type GlutKammern, type Kernfuehler } from '../glutwerk';
 
 const KEY = 'glutwerk_kammern';
 /** Solange noch kein Fühler gewählt ist: den aus den Handywarnungen oder von einer Glutwerk-Kachel nehmen */
@@ -31,6 +31,15 @@ export function getKammern(): GlutKammern {
 	setSetting(KEY, neu);
 	return mitSensor(neu);
 }
+const zielOk = (n: number) => n === 0 || (n >= KERN_MIN && n <= KERN_MAX);
+const ZIEL_FEHLER = `Die Zieltemperatur eines Kernfühlers muss zwischen ${KERN_MIN} und ${KERN_MAX} °C liegen.`;
+/** Zieltemperatur eines Kernfühlers vom Tablet aus setzen; 0 = ohne Ziel. Der Fühler wird über seinen Sensor gefunden. */
+export function setzeZiel(entity: unknown, ziel: unknown) {
+	if (typeof ziel !== 'number' || !zielOk(Math.round(ziel))) throw new Error(ZIEL_FEHLER);
+	const k = getKammern();
+	if (!entity || !getFuehler().some((f) => f.entity === entity)) throw new Error('Diesen Kernfühler gibt es nicht mehr.');
+	setSetting(KEY, { ...k, fuehler: k.fuehler.map((f) => (f.entity === entity ? { ...f, ziel: Math.round(ziel) } : f)) });
+}
 export function saveKammern(roh: Partial<GlutKammern>) {
 	const alt = getKammern();
 	const txt = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
@@ -44,7 +53,7 @@ export function saveKammern(roh: Partial<GlutKammern>) {
 	const fuehler = (['a', 'b'] as const).flatMap((ort) =>
 		liste.filter((f) => f?.ort === ort).slice(0, FUEHLER_MAX).map((f, i): Kernfuehler => {
 			const ziel = Math.round(Number(f.ziel) || 0);
-			if (ziel && (ziel < 40 || ziel > 110)) throw new Error('Die Zieltemperatur eines Kernfühlers muss zwischen 40 und 110 °C liegen.');
+			if (!zielOk(ziel)) throw new Error(ZIEL_FEHLER);
 			return { ort, name: txt(f.name) || `Fühler ${i + 1}`, typ: f.typ === 'funk' ? 'funk' : 'kabel', entity: sensor(f.entity), garraum: sensor(f.garraum), akku: f.typ === 'funk' ? sensor(f.akku) : '', ziel };
 		})
 	);
