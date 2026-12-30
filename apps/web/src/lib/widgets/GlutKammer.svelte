@@ -8,7 +8,7 @@
 	import { dauer } from './glut';
 	import { num, fmtNum, CARD, ACCENTS } from './util';
 
-	let { kammer = 'a', entity = '', toleranz = 10, color = 'orange', editing = false }: { kammer?: string; entity?: string; toleranz?: number | string; color?: string; editing?: boolean } = $props();
+	let { kammer = 'a', entity = '', toleranz = 10, color = 'orange', kernBogen = '', kernFarbe = 'lila', editing = false }: { kammer?: string; entity?: string; toleranz?: number | string; color?: string; kernBogen?: string; kernFarbe?: string; editing?: boolean } = $props();
 	const live = useLive();
 	onMount(glut.start);
 
@@ -39,6 +39,17 @@
 	const LEN = Math.PI * 86;
 	let max = $derived(Math.max(200, Math.ceil((Math.max(0, ist ?? 0, ...alle.map((a) => a.hi)) + 20) / 50) * 50));
 	const anteil = (v: number) => Math.max(0, Math.min(1, v / max));
+	// Kernfühler als innere Halbkreise mit eigener Skala: höchstens drei, mit jedem wird die Zahl in der Mitte etwas kleiner
+	const BOGEN = [{ r: 70, w: 8 }, { r: 60, w: 7 }, { r: 50.5, w: 6 }];
+	const ZAHL = [42, 40, 35, 29];
+	const bogenPfad = (r: number) => `M${100 - r} 106 A${r} ${r} 0 0 1 ${100 + r} 106`;
+	const kernMax = (ziel: number) => (ziel > 95 ? 120 : 100);
+	const kernAnteil = (v: number | null, ziel: number) => Math.max(0, Math.min(1, (v ?? 0) / kernMax(ziel)));
+	const istFertig = (f: { ist: number | null; ziel: number }) => f.ist != null && f.ziel > 0 && f.ist >= f.ziel;
+	let boegen = $derived(kernBogen === 'nein' ? 0 : Math.min(BOGEN.length, kern.length));
+	// jeder Fühler hat seine Farbe, das Symbol in der Liste trägt dieselbe. Grün bleibt frei für „Ziel erreicht“
+	let kernFarben = $derived([kernFarbe, ...['lila', 'gelb', 'blau', 'orange'].filter((k) => k !== kernFarbe && k !== color)].map((k) => ACCENTS[k] ?? ACCENTS.lila));
+	const bogenFarbe = (i: number) => kernFarben[i];
 	// Sollmarke mindestens 5° breit, damit auch ein einzelner Wert zu sehen ist
 	let marke = $derived.by(() => {
 		if (!soll) return null;
@@ -57,19 +68,26 @@
 		<path d="M14 106 A86 86 0 0 1 186 106" fill="none" stroke="rgba(var(--wd-rgb), .12)" stroke-width="14" stroke-linecap="round" />
 		<path d="M14 106 A86 86 0 0 1 186 106" fill="none" stroke={c} stroke-width="14" stroke-linecap="round" stroke-dasharray="{LEN} {LEN + 20}" stroke-dashoffset={LEN * (1 - anteil(ist ?? 0))} opacity={ist == null ? 0 : 1} style="transition:stroke-dashoffset 1s ease-out" />
 		{#if marke}<path d="M14 106 A86 86 0 0 1 186 106" fill="none" stroke={soll && soll.hi > soll.lo ? ACCENTS.gruen : 'var(--wd-fg)'} stroke-width="22" stroke-dasharray="{(marke.bis - marke.von) * LEN} {LEN * 2}" stroke-dashoffset={-marke.von * LEN} opacity={soll && soll.hi > soll.lo ? 0.6 : 0.85} />{/if}
-		<text x="100" y="92" text-anchor="middle" fill="var(--wd-fg)" font-size="42" font-weight="500" style="font-family:var(--font-mono)">{fmtNum(ist, 0)}</text>
+		{#each kern.slice(0, boegen) as f, i (i)}
+			{@const b = BOGEN[i]}
+			{@const l = Math.PI * b.r}
+			<path d={bogenPfad(b.r)} fill="none" stroke="rgba(var(--wd-rgb), .1)" stroke-width={b.w} stroke-linecap="round" />
+			<path d={bogenPfad(b.r)} fill="none" stroke={istFertig(f) ? ACCENTS.gruen : bogenFarbe(i)} stroke-width={b.w} stroke-linecap="round" stroke-dasharray="{l} {l + 20}" stroke-dashoffset={l * (1 - kernAnteil(f.ist, f.ziel))} opacity={f.ist == null ? 0 : 1} style="transition:stroke-dashoffset 1s ease-out" />
+			{#if f.ziel}<path d={bogenPfad(b.r)} fill="none" stroke="var(--wd-fg)" stroke-width={b.w + 3} stroke-dasharray="3 {l * 2}" stroke-dashoffset={1.5 - kernAnteil(f.ziel, f.ziel) * l} />{/if}
+		{/each}
+		<text x="100" y="92" text-anchor="middle" fill="var(--wd-fg)" font-size={ZAHL[boegen]} font-weight="500" style="font-family:var(--font-mono)">{fmtNum(ist, 0)}</text>
 		<text x="100" y="110" text-anchor="middle" fill="rgba(var(--wd-rgb), .65)" font-size="13">°C</text>
 	</svg>
 	{#if kern.length}
-		<ul class="mb-1.5 grid w-full shrink-0 gap-x-3 gap-y-1 {kern.length > 1 ? 'grid-cols-2' : ''}" aria-label={tr('Kerntemperatur')}>
+		<ul class="mb-1.5 grid w-full shrink-0 gap-y-1 {kern.length === 3 ? 'grid-cols-3 gap-x-1' : kern.length > 1 ? 'grid-cols-2 gap-x-3' : ''}" aria-label={tr('Kerntemperatur')}>
 			{#each kern as f, i (i)}
-				{@const fertig = f.ist != null && f.ziel > 0 && f.ist >= f.ziel}
+				{@const fertig = istFertig(f)}
 				<li class="min-w-0 text-center">
 					<span class="flex min-w-0 items-center justify-center gap-1.5 text-[13px] leading-4">
-					<svg role="img" aria-label={f.typ === 'funk' ? tr('kabellos') : tr('mit Kabel')} class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(var(--wd-rgb), .65)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d={FUEHLER_ICON[f.typ]} /></svg>
+					<svg role="img" aria-label={f.typ === 'funk' ? tr('kabellos') : tr('mit Kabel')} class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={i < boegen ? (fertig ? ACCENTS.gruen : bogenFarbe(i)) : 'rgba(var(--wd-rgb), .65)'} stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d={FUEHLER_ICON[f.typ]} /></svg>
 					<span class="wd-sub min-w-0 truncate">{f.name}</span></span>
-					<span class="block text-[15px] leading-5 tabular-nums" style="color:{fertig ? ACCENTS.gruen : 'var(--wd-fg)'}"><b class="font-semibold">{fertig ? '✓ ' : ''}{f.ist == null ? '–' : fmtNum(f.ist, 0) + '°'}</b>{#if f.ziel}<span class="wd-sub">{` / ${f.ziel}°`}</span>{/if}</span>
-					{#if f.garraum}<span class="wd-sub block truncate text-[13px] leading-4 tabular-nums">{tr('Garraum')} {f.garIst == null ? '–' : fmtNum(f.garIst, 0) + '°'}</span>{/if}
+					<span class="block text-[15px] leading-5 whitespace-nowrap tabular-nums" style="color:{fertig ? ACCENTS.gruen : 'var(--wd-fg)'}"><b class="font-semibold">{fertig ? '✓ ' : ''}{f.ist == null ? '–' : fmtNum(f.ist, 0) + '°'}</b>{#if f.ziel && !(fertig && kern.length === 3)}<span class="wd-sub">{` / ${f.ziel}°`}</span>{/if}</span>
+					{#if f.garraum}<span class="wd-sub block truncate {kern.length === 3 ? 'text-[12px] tracking-tight' : 'text-[13px]'} leading-4 tabular-nums">{tr('Garraum')} {f.garIst == null ? '–' : fmtNum(f.garIst, 0) + '°'}</span>{/if}
 				</li>
 			{/each}
 		</ul>

@@ -431,6 +431,8 @@ export const EN_ADMIN3: Record<string, string> = {
 	"Sensor Garraum (Griff, optional)": "Ambient sensor (handle, optional)",
 	"Jeder Messbereich eines Kernfühlers braucht einen eigenen Sensor.": "Each measuring range of a core probe needs its own sensor.",
 	"Kabellose Fühler messen oft zwei Bereiche: den Kern an der Spitze und den Garraum am Griff. Dann beide Sensoren wählen.": "Wireless probes often measure two ranges: the core at the tip and the ambient temperature at the handle. In that case choose both sensors.",
+	"Kernfühler als innere Halbkreise": "Core probes as inner arcs",
+	"Farbe des ersten Kernfühlers": "Colour of the first core probe",
 	"Farbiger Rand": "Coloured border",
 	"Wie „Rahmen“": "Same as “Frame”",
 	"Stärke des Verlaufs": "Gradient strength",

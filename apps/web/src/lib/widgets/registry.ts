@@ -559,12 +559,14 @@ export const WIDGETS: Record<string, WidgetDef> = {
 	},
 	glutkammer: {
 		type: 'glutkammer', group: 'Info', name: 'Glutwerk: Kammer', description: 'Eine Grillkammer: Ist, Soll laut Zeitplan, Abweichung und nächster Schritt',
-		icon: ICONS.flamme, size: { w: 290, h: 260 }, defaults: { kammer: 'a', toleranz: 10, color: 'orange' },
+		icon: ICONS.flamme, size: { w: 290, h: 260 }, defaults: { kammer: 'a', toleranz: 10, color: 'orange', kernFarbe: 'lila' },
 		fields: [
 			{ key: 'kammer', label: 'Kammer', kind: 'select', options: opt(['a', 'Kammer 1'], ['b', 'Kammer 2']) },
 			{ key: 'entity', label: 'Temperatur', kind: 'entity', domains: SENSORS, optional: true },
 			{ key: 'toleranz', label: 'Erlaubte Abweichung (nur ohne Sollbereich)', kind: 'range', min: 0, max: 30, step: 1, def: 10, unit: '°' },
-			{ key: 'color', label: 'Farbe', kind: 'select', options: GLUT_FARBEN }
+			{ key: 'color', label: 'Farbe', kind: 'select', options: GLUT_FARBEN },
+			{ key: 'kernBogen', label: 'Kernfühler als innere Halbkreise', kind: 'select', options: opt(['', 'An'], ['nein', 'Aus']) },
+			{ key: 'kernFarbe', label: 'Farbe des ersten Kernfühlers', kind: 'select', options: GLUT_FARBEN, show: (p) => p.kernBogen !== 'nein' }
 		],
 		component: GlutKammer
 	},
