@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import { useLive } from '#lib/live.svelte.ts';
 	import { glut } from '#lib/glutwerk.svelte.ts';
-	import { abschnitte, abweichung, mitZeit, sollBei, sollText } from '#lib/glutwerk.ts';
+	import { abschnitte, abweichung, kernStand, kernZiel, mitZeit, sollBei, sollText } from '#lib/glutwerk.ts';
 	import AkkuBild from './AkkuBild.svelte';
 	import { akkuText, dauer, gradZahl } from './glut';
 	import { num, CARD, ACCENTS } from './util';
@@ -46,7 +46,7 @@
 	const bogenPfad = (r: number) => `M${100 - r} 106 A${r} ${r} 0 0 1 ${100 + r} 106`;
 	const kernMax = (ziel: number) => (ziel > 95 ? 120 : 100);
 	const kernAnteil = (v: number | null, ziel: number) => Math.max(0, Math.min(1, (v ?? 0) / kernMax(ziel)));
-	const istFertig = (f: { ist: number | null; ziel: number }) => f.ist != null && f.ziel > 0 && f.ist >= f.ziel;
+	const kernFarbeStand = (f: { ist: number | null; ziel: number; spanne?: number }, sonst: string) => ({ '': sonst, fertig: ACCENTS.gruen, heiss: ACCENTS.rot })[kernStand(f)];
 	let boegen = $derived(kernBogen === 'nein' ? 0 : Math.min(BOGEN.length, kern.length));
 	// jeder Fühler hat seine Farbe, das Symbol in der Liste trägt dieselbe. Grün bleibt frei für „Ziel erreicht“
 	let kernFarben = $derived([kernFarbe, ...['lila', 'gelb', 'blau', 'orange'].filter((k) => k !== kernFarbe && k !== color)].map((k) => ACCENTS[k] ?? ACCENTS.lila));
@@ -79,8 +79,11 @@
 			{@const b = BOGEN[i]}
 			{@const l = Math.PI * b.r}
 			<path d={bogenPfad(b.r)} fill="none" stroke="rgba(var(--wd-rgb), .1)" stroke-width={b.w} stroke-linecap="round" />
-			<path d={bogenPfad(b.r)} fill="none" stroke={istFertig(f) ? ACCENTS.gruen : bogenFarbe(i)} stroke-width={b.w} stroke-linecap="round" stroke-dasharray="{l} {l + 20}" stroke-dashoffset={l * (1 - kernAnteil(f.ist, f.ziel))} opacity={f.ist == null ? 0 : 1} style="transition:stroke-dashoffset 1s ease-out" />
-			{#if f.ziel}<path d={bogenPfad(b.r)} fill="none" stroke="var(--wd-fg)" stroke-width={b.w + 3} stroke-dasharray="3 {l * 2}" stroke-dashoffset={1.5 - kernAnteil(f.ziel, f.ziel) * l} />{/if}
+			<path d={bogenPfad(b.r)} fill="none" stroke={kernFarbeStand(f, bogenFarbe(i))} stroke-width={b.w} stroke-linecap="round" stroke-dasharray="{l} {l + 20}" stroke-dashoffset={l * (1 - kernAnteil(f.ist, f.ziel))} opacity={f.ist == null ? 0 : 1} style="transition:stroke-dashoffset 1s ease-out" />
+			{#if f.ziel}
+				{@const breit = Math.max(3, ((2 * (f.spanne ?? 0)) / kernMax(f.ziel)) * l)}
+				<path d={bogenPfad(b.r)} fill="none" stroke={f.spanne ? ACCENTS.gruen : 'var(--wd-fg)'} stroke-width={b.w + 3} stroke-dasharray="{breit} {l * 2}" stroke-dashoffset={breit / 2 - kernAnteil(f.ziel, f.ziel) * l} opacity={f.spanne ? 0.75 : 1} />
+			{/if}
 		{/each}
 		<text x="100" y="92" text-anchor="middle" fill={bunt && ist != null ? c : 'var(--wd-fg)'} font-size={ZAHL[boegen] * (komma ? 0.86 : 1)} font-weight="500" style="font-family:var(--font-mono)">{ganz}{#if nach}<tspan font-size={ZAHL[boegen] * 0.55}>{nach}</tspan>{/if}</text>
 		<text x="100" y="110" text-anchor="middle" fill="rgba(var(--wd-rgb), .65)" font-size="13">°C</text>
@@ -88,12 +91,12 @@
 	{#if kern.length}
 		<ul class="mb-1.5 grid w-full shrink-0 gap-y-1 {kern.length === 3 ? 'grid-cols-3 gap-x-1' : kern.length > 1 ? 'grid-cols-2 gap-x-3' : ''}" aria-label={tr('Kerntemperatur')}>
 			{#each kern as f, i (i)}
-				{@const fertig = istFertig(f)}
+				{@const stand = kernStand(f)}
 				<li class="min-w-0 text-center">
 					<span class="flex min-w-0 items-center justify-center gap-1.5 text-[13px] leading-4">
-					<svg role="img" aria-label={f.typ === 'funk' ? tr('kabellos') : tr('mit Kabel')} class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={i < boegen ? (fertig ? ACCENTS.gruen : bogenFarbe(i)) : 'rgba(var(--wd-rgb), .65)'} stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d={FUEHLER_ICON[f.typ]} /></svg>
+					<svg role="img" aria-label={f.typ === 'funk' ? tr('kabellos') : tr('mit Kabel')} class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={i < boegen ? kernFarbeStand(f, bogenFarbe(i)) : 'rgba(var(--wd-rgb), .65)'} stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d={FUEHLER_ICON[f.typ]} /></svg>
 					<span class="wd-sub min-w-0 truncate">{f.name}</span></span>
-					<span class="block text-[15px] leading-5 whitespace-nowrap tabular-nums" style="color:{fertig ? ACCENTS.gruen : bunt && i < boegen ? bogenFarbe(i) : 'var(--wd-fg)'}"><b class="font-semibold">{fertig ? '✓ ' : ''}{f.ist == null ? '–' : gradZahl(f.ist, komma) + '°'}</b>{#if f.ziel && !(fertig && kern.length === 3)}<span class="wd-sub">{` / ${f.ziel}°`}</span>{/if}</span>
+					<span class="block text-[15px] leading-5 whitespace-nowrap tabular-nums" style="color:{kernFarbeStand(f, bunt && i < boegen ? bogenFarbe(i) : 'var(--wd-fg)')}"><b class="font-semibold">{stand === 'fertig' ? '✓ ' : stand ? '↑ ' : ''}{f.ist == null ? '–' : gradZahl(f.ist, komma) + '°'}</b>{#if f.ziel && !(kern.length === 3 && (stand || f.spanne))}<span class="wd-sub {f.spanne && kern.length > 1 ? 'text-[13px] tracking-tight' : ''}">{` / ${kernZiel(f)}°`}</span>{/if}</span>
 					{#if f.garraum}<span class="wd-sub block truncate {kern.length === 3 ? 'text-[12px] tracking-tight' : 'text-[13px]'} leading-4 tabular-nums">{tr('Garraum')} {f.garIst == null ? '–' : gradZahl(f.garIst, komma) + '°'}</span>{/if}
 					{#if f.akkuIst != null}<span class="wd-sub flex items-center justify-center gap-1 {kern.length === 3 ? 'text-[12px] tracking-tight' : 'text-[13px]'} leading-4 whitespace-nowrap tabular-nums"><span class="sr-only">{tr('Akku')}</span>{#if kern.length < 3}<AkkuBild prozent={f.akkuIst} />{/if}{akkuText(f)}</span>{/if}
 				</li>

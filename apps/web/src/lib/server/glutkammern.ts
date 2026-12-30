@@ -2,7 +2,7 @@
 import { getSetting, setSetting } from './db';
 import { ha } from './ha';
 import { db } from './db';
-import { FUEHLER_MAX, KERN_MAX, KERN_MIN, LEER, type Glutwerk, type GlutKammern, type Kernfuehler } from '../glutwerk';
+import { FUEHLER_MAX, KERN_MAX, KERN_MIN, KERN_SPANNE_MAX, LEER, SPANNE, SPANNE_MAX, type Glutwerk, type GlutKammern, type Kernfuehler } from '../glutwerk';
 
 const KEY = 'glutwerk_kammern';
 /** Solange noch kein Fühler gewählt ist: den aus den Handywarnungen oder von einer Glutwerk-Kachel nehmen */
@@ -17,7 +17,9 @@ function sensorSuche(ort: 'a' | 'b'): string {
 		}
 	return '';
 }
-const mitSensor = (k: Partial<GlutKammern> & Pick<GlutKammern, 'anzahl' | 'kammerA' | 'kammerB'>): GlutKammern => ({ rand: true, randGrad: 5, ...k, fuehler: k.fuehler ?? [], sensorA: k.sensorA ?? sensorSuche('a'), sensorB: k.sensorB ?? sensorSuche('b') });
+/** Bis 0.153 galt ein Sollbereich für beide Kammern */
+const alteSpanne = () => getSetting<number>('glutwerk_spanne', SPANNE);
+const mitSensor = (k: Partial<GlutKammern> & Pick<GlutKammern, 'anzahl' | 'kammerA' | 'kammerB'>): GlutKammern => ({ rand: true, randGrad: 5, ...k, spanneA: k.spanneA ?? alteSpanne(), spanneB: k.spanneB ?? alteSpanne(), fuehler: k.fuehler ?? [], sensorA: k.sensorA ?? sensorSuche('a'), sensorB: k.sensorB ?? sensorSuche('b') });
 export function getKammern(): GlutKammern {
 	const da = getSetting<GlutKammern | null>(KEY, null);
 	if (da) return mitSensor(da);
@@ -27,7 +29,7 @@ export function getKammern(): GlutKammern {
 	// Kernfühler standen früher nur bei den Handywarnungen
 	const kern = getSetting<{ kern?: { entity: string; name: string; ziel: number }[] }>('glutwerk_warnung', {}).kern ?? [];
 	const fuehler = kern.slice(0, FUEHLER_MAX).map((k): Kernfuehler => ({ ort: 'a', name: k.name, typ: 'kabel', entity: k.entity, ziel: k.ziel }));
-	const neu: Omit<GlutKammern, 'sensorA' | 'sensorB' | 'rand' | 'randGrad'> = { anzahl: 2, kammerA: alt.kammerA || LEER.kammerA, kammerB: alt.kammerB || LEER.kammerB, fuehler };
+	const neu: Omit<GlutKammern, 'sensorA' | 'sensorB' | 'rand' | 'randGrad' | 'spanneA' | 'spanneB'> = { anzahl: 2, kammerA: alt.kammerA || LEER.kammerA, kammerB: alt.kammerB || LEER.kammerB, fuehler };
 	setSetting(KEY, neu);
 	return mitSensor(neu);
 }
@@ -40,6 +42,17 @@ export function setzeZiel(entity: unknown, ziel: unknown) {
 	if (!entity || !getFuehler().some((f) => f.entity === entity)) throw new Error('Diesen Kernfühler gibt es nicht mehr.');
 	setSetting(KEY, { ...k, fuehler: k.fuehler.map((f) => (f.entity === entity ? { ...f, ziel: Math.round(ziel) } : f)) });
 }
+/** Sollbereich (± °C) einer Kammer ('a', 'b') oder eines Kernfühlers (über seinen Sensor) vom Tablet aus setzen */
+export function setzeSpanne(wo: unknown, n: unknown) {
+	const kammer = wo === 'a' || wo === 'b';
+	const max = kammer ? SPANNE_MAX : KERN_SPANNE_MAX;
+	if (typeof n !== 'number' || !(n >= 0 && n <= max)) throw new Error(`Bitte 0 bis ${max} °C eintragen.`);
+	const k = getKammern(), v = Math.round(n);
+	if (kammer) return setSetting(KEY, { ...k, [wo === 'a' ? 'spanneA' : 'spanneB']: v });
+	if (!wo || !getFuehler().some((f) => f.entity === wo)) throw new Error('Diesen Kernfühler gibt es nicht mehr.');
+	setSetting(KEY, { ...k, fuehler: k.fuehler.map((f) => (f.entity === wo ? { ...f, spanne: v } : f)) });
+}
+const klemme = (v: unknown, max: number, def: number) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Math.min(max, Math.max(0, Math.round(Number(v)))) : def);
 export function saveKammern(roh: Partial<GlutKammern>) {
 	const alt = getKammern();
 	const txt = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
@@ -54,13 +67,13 @@ export function saveKammern(roh: Partial<GlutKammern>) {
 		liste.filter((f) => f?.ort === ort).slice(0, FUEHLER_MAX).map((f, i): Kernfuehler => {
 			const ziel = Math.round(Number(f.ziel) || 0);
 			if (!zielOk(ziel)) throw new Error(ZIEL_FEHLER);
-			return { ort, name: txt(f.name) || `Fühler ${i + 1}`, typ: f.typ === 'funk' ? 'funk' : 'kabel', entity: sensor(f.entity), garraum: sensor(f.garraum), akku: f.typ === 'funk' ? sensor(f.akku) : '', ziel };
+			return { ort, name: txt(f.name) || `Fühler ${i + 1}`, typ: f.typ === 'funk' ? 'funk' : 'kabel', entity: sensor(f.entity), garraum: sensor(f.garraum), akku: f.typ === 'funk' ? sensor(f.akku) : '', ziel, spanne: klemme(f.spanne, KERN_SPANNE_MAX, 0) };
 		})
 	);
 	const randGrad = Math.min(80, Math.max(0, Math.round(Number(roh.randGrad ?? 5)) || 0));
 	const belegt = fuehler.flatMap((f) => [f.entity, f.garraum]).filter(Boolean);
 	if (new Set(belegt).size < belegt.length) throw new Error('Jeder Messbereich eines Kernfühlers braucht einen eigenen Sensor.');
-	setSetting(KEY, { anzahl, kammerA, kammerB, fuehler, sensorA: sensor(roh.sensorA), sensorB: sensor(roh.sensorB), rand: roh.rand !== false, randGrad, komma: roh.komma === true } satisfies GlutKammern);
+	setSetting(KEY, { anzahl, kammerA, kammerB, fuehler, sensorA: sensor(roh.sensorA), sensorB: sensor(roh.sensorB), rand: roh.rand !== false, randGrad, komma: roh.komma === true, spanneA: klemme(roh.spanneA, SPANNE_MAX, alt.spanneA), spanneB: klemme(roh.spanneB, SPANNE_MAX, alt.spanneB) } satisfies GlutKammern);
 }
 /** Kernfühler der vorhandenen Kammern */
 export function getFuehler(): Kernfuehler[] {

@@ -8,7 +8,7 @@ import { WARN_LEER, pruefeTemperaturen, type GlutWarnung, type WarnMerker, type 
 
 const KEY = 'glutwerk_warnung';
 /** Kernfühler kommen aus „Grill einrichten“: überwacht wird jeder mit Sensor und Ziel */
-const kernListe = () => getFuehler().filter((f) => f.entity && f.ziel).map(({ entity, name, ziel }) => ({ entity, name, ziel }));
+const kernListe = () => getFuehler().filter((f) => f.entity && f.ziel).map(({ entity, name, ziel, spanne }) => ({ entity, name, ziel, spanne }));
 export const getWarnung = (): GlutWarnung => ({ ...WARN_LEER, ...getSetting<Partial<GlutWarnung>>(KEY, {}), kern: kernListe() });
 let merker: WarnMerker = {};
 

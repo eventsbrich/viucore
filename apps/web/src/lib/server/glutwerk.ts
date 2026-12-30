@@ -1,7 +1,7 @@
 // Speicher für Grill-Zeitpläne samt Rezept. Einer ist aktiv und erscheint in den Glutwerk-Widgets.
 import { randomUUID } from 'node:crypto';
 import { getSetting, setSetting } from './db';
-import { LEER, MANUELL_MAX, MANUELL_MIN, SPANNE, SPANNE_MAX, aufZiel, einzigeKammer, mitSpanne, mitZeit, pruefe, terminiere, verschiebeAb, wartePunkt, zielOk, parseSoll, START_MAX, type Startart, type Glutwerk, type ManuellSchritt, type PlanStat, type RezeptListe, type Schritt } from '../glutwerk';
+import { LEER, MANUELL_MAX, MANUELL_MIN, aufZiel, einzigeKammer, mitSpanne, mitZeit, pruefe, terminiere, verschiebeAb, wartePunkt, zielOk, parseSoll, START_MAX, type Startart, type Glutwerk, type Spannen, type ManuellSchritt, type PlanStat, type RezeptListe, type Schritt } from '../glutwerk';
 import { GRUNDREZEPTE } from '../glutrezepte';
 import { getFuehler, getKammern, messwert } from './glutkammern';
 import { restlaufzeit } from './glutakku';
@@ -159,7 +159,7 @@ function wartet() {
 	const p = s.aktiv === id ? s.plaene.find((x) => x.id === id) : undefined;
 	const i = p ? wartePunkt(p.schritte) : -1;
 	const ort = p?.schritte[i]?.ort;
-	const soll = p && ort && parseSoll(mitSpanne(p.schritte[i].soll, getSpanne()));
+	const soll = p && ort && parseSoll(mitSpanne(p.schritte[i].soll, getSpannen()[ort]));
 	if (!p || !ort || !soll) return null;
 	const k = getKammern();
 	return { p, i, ort, ab: soll.lo, ist: messwert(ort === 'a' ? k.sensorA : k.sensorB) };
@@ -186,17 +186,16 @@ export function grundrezepteAnlegen(): number {
 	return neu.length;
 }
 // ---------- Sollbereich: feste Sollwerte gelten auf Tablets und für Warnungen als Bereich ----------
-export const getSpanne = () => getSetting<number>('glutwerk_spanne', SPANNE);
-export function setzeSpanne(n: unknown) {
-	if (typeof n !== 'number' || !(n >= 0 && n <= SPANNE_MAX)) throw new Error(`Bitte 0 bis ${SPANNE_MAX} °C eintragen.`);
-	setSetting('glutwerk_spanne', Math.round(n));
-}
+export const getSpannen = (): Spannen => {
+	const k = getKammern();
+	return { a: k.spanneA, b: k.spanneB };
+};
 /** Für die Anzeige: Sollbereiche statt fester Werte und nur vorhandene Kammern */
 const alsBereich = (p: Glutwerk): Glutwerk => {
-	const spanne = getSpanne();
+	const spanne = getSpannen();
 	const { anzahl } = getKammern();
 	// nur eine Kammer: Schritte alter Pläne für die zweite bleiben als Text stehen, ihr Sollwert zählt nicht mehr
-	return { ...p, spanne, anzahl, schritte: p.schritte.map((s) => (s.ort === 'b' && anzahl === 1 ? { ...s, ort: '' as const, wo: p.kammerB, soll: '' } : { ...s, soll: mitSpanne(s.soll, spanne) })) };
+	return { ...p, spanne, anzahl, schritte: p.schritte.map((s) => (s.ort === 'b' && anzahl === 1 ? { ...s, ort: '' as const, wo: p.kammerB, soll: '' } : { ...s, soll: s.ort ? mitSpanne(s.soll, spanne[s.ort]) : s.soll })) };
 };
 /** Der gerade gültige Plan mit echten Zeiten und Sollbereichen: manueller Modus oder aktiver Zeitplan */
 export const getLaufend = (jetzt = Date.now()) => alsBereich(laufend(jetzt));

@@ -8,9 +8,9 @@ import type { GlutKammern } from '#lib/glutwerk.ts';
 import { getEinkauf, einkaufAnhaengen } from '#lib/server/einkauf.ts';
 import { getGlutKi, glutKiAufgaben, kiVorschlag } from '#lib/server/glutwerkki.ts';
 import { getWarnung, handyListe, saveWarnung, testMeldung } from '#lib/server/glutwarnung.ts';
-import { aktiviere, beendeManuell, beendeTest, getManuell, getSpanne, deletePlan, getSpeicher, getTest, grundrezepteAnlegen, holePlan, kopiere, savePlan, setzeFavorit, setzeSpanne, starteTest } from '#lib/server/glutwerk.ts';
+import { aktiviere, beendeManuell, beendeTest, getManuell, getSpannen, deletePlan, getSpeicher, getTest, grundrezepteAnlegen, holePlan, kopiere, savePlan, setzeFavorit, starteTest } from '#lib/server/glutwerk.ts';
 
-export const load: PageServerLoad = async () => ({ ...getSpeicher(), grundFehlt: GRUNDREZEPTE.map((r) => r.name).filter((n) => !getSpeicher().plaene.some((p) => p.name === n)), manuell: !!getManuell(), spanne: getSpanne(), kammern: getKammern(), test: getTest(), warnung: getWarnung(), handys: await handyListe(), sichtbar: geraeteMitWidget((t) => t.startsWith('glut')), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
+export const load: PageServerLoad = async () => ({ ...getSpeicher(), grundFehlt: GRUNDREZEPTE.map((r) => r.name).filter((n) => !getSpeicher().plaene.some((p) => p.name === n)), manuell: !!getManuell(), spannen: getSpannen(), kammern: getKammern(), test: getTest(), warnung: getWarnung(), handys: await handyListe(), sichtbar: geraeteMitWidget((t) => t.startsWith('glut')), ki: getGlutKi(), kiAufgaben: glutKiAufgaben(), offen: getEinkauf().filter((i) => !i.weg && !i.ok).length });
 
 const tu = (fn: (d: unknown) => { ok: string; id?: string }) => async ({ request }: { request: Request }) => {
 	try {
@@ -56,9 +56,7 @@ export const actions: Actions = {
 		}
 	},
 	kammern: tu((d) => {
-		const k = d as GlutKammern & { spanne: number };
-		saveKammern(k);
-		setzeSpanne(k.spanne);
+		saveKammern(d as GlutKammern);
 		return { ok: 'Grill gespeichert.' };
 	}),
 	randtest: tu(() => {

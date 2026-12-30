@@ -55,7 +55,7 @@ class Stand {
 		return this.plan.manuell ? tr('Manueller Modus') : this.plan.name;
 	}
 	/** Sollwert setzen oder manuellen Modus beenden; liefert eine Fehlermeldung oder '' */
-	sende = async (b: { ort: 'a' | 'b'; soll: number | 'aus' } | { ende: true } | { spanne: number } | { fuehler: string; ziel: number }): Promise<string> => {
+	sende = async (b: { ort: 'a' | 'b'; soll: number | 'aus' } | { ende: true } | { wo: string; spanne: number } | { fuehler: string; ziel: number }): Promise<string> => {
 		try {
 			const r = await fetch('/api/glutwerk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
 			if (!r.ok) return String(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? 'Das hat nicht geklappt.');

@@ -11,6 +11,7 @@ export interface Schritt {
 	text: string;
 	t?: number; // feste Zeit (ms), nur im manuellen Modus
 }
+export type Spannen = { a: number; b: number };
 export interface Glutwerk {
 	id: string;
 	name: string;
@@ -24,7 +25,7 @@ export interface Glutwerk {
 	anzahl?: 1 | 2; // nur in der Anzeige: Zahl der Kammern
 	fuehler?: (Kernfuehler & { ist: number | null; garIst: number | null; akkuIst?: number | null; akkuMin?: number | null })[]; // nur in der Anzeige: Messwerte, Akkustand in % und geschätzte Restlaufzeit in Minuten
 	komma?: boolean; // nur in der Anzeige: Temperaturen mit einer Nachkommastelle
-	spanne?: number; // nur in der Anzeige: Breite des Sollbereichs (± °C) um feste Sollwerte
+	spanne?: Spannen; // nur in der Anzeige: Breite des Sollbereichs (± °C) um feste Sollwerte, je Kammer
 	warten?: { ort: 'a' | 'b'; ab: number; ist: number | null }; // nur in der Anzeige: Rezept wartet auf die Solltemperatur
 	manuell?: { seit: number }; // nur in der Anzeige: Sollwerte kommen vom Tablet statt aus dem Zeitplan
 }
@@ -47,6 +48,8 @@ export interface GlutKammern {
 	rand: boolean; // Tablets blinken am Rand rot, wenn eine Kammer zu heiß ist
 	randGrad: number; // erst ab so viel Grad über dem Sollbereich
 	komma?: boolean; // Temperaturen mit einer Nachkommastelle anzeigen
+	spanneA: number; // Sollbereich je Kammer: ± °C um feste Sollwerte
+	spanneB: number;
 }
 /** Kerntemperaturfühler im Grillgut, fest einer Kammer zugeordnet */
 export interface Kernfuehler {
@@ -57,6 +60,7 @@ export interface Kernfuehler {
 	garraum?: string; // zweiter Messbereich am Griff: Garraum direkt am Fleisch, '' = hat der Fühler nicht
 	akku?: string; // nur kabellos: Sensor für den Akkustand in %
 	ziel: number; // Kerntemperatur in °C, 0 = ohne Ziel
+	spanne?: number; // Zielbereich ± °C: ab der unteren Grenze fertig, über der oberen zu heiß; 0 = nur das Ziel
 }
 export const KERN_MIN = 40;
 export const KERN_MAX = 110;
@@ -87,6 +91,15 @@ export function parseSoll(s: string): SollWert | null | undefined {
 }
 export const SPANNE = 10;
 export const SPANNE_MAX = 30;
+export const KERN_SPANNE_MAX = 10;
+/** Stand eines Kernfühlers zum Ziel: '' = noch nicht erreicht oder ohne Ziel */
+export function kernStand(f: { ist: number | null; ziel: number; spanne?: number }): '' | 'fertig' | 'heiss' {
+	const sp = f.spanne ?? 0;
+	if (f.ist == null || !f.ziel || f.ist < f.ziel - sp) return '';
+	return sp && f.ist > f.ziel + sp ? 'heiss' : 'fertig';
+}
+/** „54“ oder „52–56“ */
+export const kernZiel = (f: { ziel: number; spanne?: number }) => (f.spanne ? `${f.ziel - f.spanne}–${f.ziel + f.spanne}` : `${f.ziel}`);
 /** Fester Sollwert wird zum Bereich: '150' → '140-160'. Eingetragene Bereiche, 'aus' und leer bleiben. */
 export function mitSpanne(s: string, spanne: number): string {
 	const w = parseSoll(s);
@@ -176,7 +189,7 @@ export interface GlutWarnung {
 	kammerB: string;
 	grad: number; // erlaubte Abweichung vom Sollwert
 	minuten: number; // so lange muss sie bestehen
-	kern: { entity: string; name: string; ziel: number }[];
+	kern: { entity: string; name: string; ziel: number; spanne?: number }[];
 }
 export const WARN_LEER: GlutWarnung = { an: false, handys: [], kammerA: '', kammerB: '', grad: 15, minuten: 5, kern: [] };
 /** Nach jedem neuen Sollwert darf die Kammer so lange aufheizen oder abkühlen, ohne dass gewarnt wird */
@@ -219,10 +232,16 @@ export function pruefeTemperaturen(p: Glutwerk, w: GlutWarnung, wert: (entity: s
 		const key = 'kern:' + k.entity;
 		const ist = wert(k.entity);
 		if (ist === null) continue;
-		if (ist >= k.ziel) {
-			if (m[key]?.gemeldet !== String(k.ziel)) out.push({ key, titel: `${k.name}: Kerntemperatur erreicht`, text: `${grad(ist)}, Ziel ${k.ziel} °C` });
-			m[key] = { gemeldet: String(k.ziel) };
-		} else if (ist < k.ziel - 10) delete m[key]; // Fühler wieder kalt: nächstes Stück Fleisch
+		const stand = kernStand({ ...k, ist });
+		const ziel = kernZiel(k);
+		const art = ziel + (stand === 'heiss' ? ' heiss' : '');
+		if (stand) {
+			const war = m[key]?.gemeldet;
+			// aus „zu heiß“ zurück in den Bereich: nicht noch einmal „erreicht“ melden
+			if (war === art || (stand === 'fertig' && war === ziel + ' heiss')) continue;
+			out.push({ key, titel: stand === 'heiss' ? `${k.name}: über dem Zielbereich` : `${k.name}: Kerntemperatur erreicht`, text: `${grad(ist)}, Ziel ${ziel} °C` });
+			m[key] = { gemeldet: art };
+		} else if (ist < k.ziel - (k.spanne ?? 0) - 10) delete m[key]; // Fühler wieder kalt: nächstes Stück Fleisch
 	}
 	return out;
 }

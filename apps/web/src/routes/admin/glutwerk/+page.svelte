@@ -10,7 +10,7 @@
 	import KiInterview from './KiInterview.svelte';
 	import ManuellInterview from './ManuellInterview.svelte';
 	import PlanListe from './PlanListe.svelte';
-	import { VORLAGE, aufZiel, sollText, parseSoll, mitSpanne, SPANNE_MAX, FUEHLER_MAX, mitZeit, zielOk, type Glutwerk, type Schritt } from '#lib/glutwerk.ts';
+	import { VORLAGE, aufZiel, sollText, parseSoll, mitSpanne, kernZiel, SPANNE_MAX, KERN_SPANNE_MAX, FUEHLER_MAX, mitZeit, zielOk, type Glutwerk, type Schritt } from '#lib/glutwerk.ts';
 
 	let { data, form }: PageProps = $props();
 	let plan = $state<Glutwerk | null>(null);
@@ -24,13 +24,13 @@
 	let warn = $state(structuredClone(data.warnung));
 	let warnOffen = $state(false);
 	// svelte-ignore state_referenced_locally
-	let kammern = $state({ ...structuredClone(data.kammern), spanne: data.spanne });
+	let kammern = $state(structuredClone(data.kammern));
 	let kammernOffen = $state(false);
 	const KAMMER_A = ['a'] as const, KAMMER_AB = ['a', 'b'] as const;
 	/** Anzahl der Kernfühler einer Kammer ändern: vorhandene behalten, neue leer anhängen */
 	function setzeFuehler(ort: 'a' | 'b', n: number) {
 		const hier = kammern.fuehler.filter((f) => f.ort === ort).slice(0, n);
-		while (hier.length < n) hier.push({ ort, name: '', typ: 'kabel', entity: '', garraum: '', akku: '', ziel: 0 });
+		while (hier.length < n) hier.push({ ort, name: '', typ: 'kabel', entity: '', garraum: '', akku: '', ziel: 0, spanne: 0 });
 		kammern.fuehler = [...kammern.fuehler.filter((f) => f.ort !== ort), ...hier];
 	}
 	let fuehler = $derived<('kammerA' | 'kammerB')[]>(data.kammern.anzahl === 1 ? ['kammerA'] : ['kammerA', 'kammerB']);
@@ -191,7 +191,8 @@
 		</fieldset>
 		<label class="grid gap-1 text-sm">{kammern.anzahl === 1 ? tr('Name der Kammer') : tr('Name der Kammer 1')}<input class="{FIELD} w-full min-w-0" bind:value={kammern.kammerA} maxlength="30" required /></label>
 		{#if kammern.anzahl === 2}<label class="grid gap-1 text-sm">{tr('Name der Kammer 2')}<input class="{FIELD} w-full min-w-0" bind:value={kammern.kammerB} maxlength="30" required /></label>{/if}
-		<label class="grid gap-1 text-sm sm:col-start-1">{tr('Sollbereich (± °C)')}<input type="number" min="0" max={SPANNE_MAX} class="{FIELD} w-full min-w-0" bind:value={kammern.spanne} required /></label>
+		<label class="grid gap-1 text-sm sm:col-start-1">{tr('Sollbereich {name} (± °C)', { name: kammern.kammerA })}<input type="number" min="0" max={SPANNE_MAX} class="{FIELD} w-full min-w-0" bind:value={kammern.spanneA} required /></label>
+		{#if kammern.anzahl === 2}<label class="grid gap-1 text-sm">{tr('Sollbereich {name} (± °C)', { name: kammern.kammerB })}<input type="number" min="0" max={SPANNE_MAX} class="{FIELD} w-full min-w-0" bind:value={kammern.spanneB} required /></label>{/if}
 		<p class="{HINT} sm:col-span-2">{tr('Aus 150 °C wird bei ± 10 der Bereich 140–160 °C. Eingetragene Bereiche wie 110-120 bleiben. 0 zeigt feste Werte.')}</p>
 		<label class="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" bind:checked={kammern.komma} />{tr('Temperaturen mit einer Kommastelle anzeigen')}</label>
 		{#each kammern.anzahl === 1 ? KAMMER_A : KAMMER_AB as ort (ort)}
@@ -214,6 +215,7 @@
 			<h3 class="font-medium">{tr('Kerntemperaturfühler')}</h3>
 			<p class={HINT}>{tr('Kabellose Fühler messen oft zwei Bereiche: den Kern an der Spitze und den Garraum am Griff. Dann beide Sensoren wählen.')}</p>
 			<p class={HINT}>{tr('Erscheinen in der Kachel ihrer Kammer. Mit Zieltemperatur meldet sich auch das Handy, sobald sie erreicht ist und die Warnungen eingeschaltet sind.')}</p>
+			<p class={HINT}>{tr('Mit Bereich gilt der Kern ab der unteren Grenze als fertig und über der oberen als zu heiß.')}</p>
 		</div>
 		{#each kammern.anzahl === 1 ? KAMMER_A : KAMMER_AB as ort (ort)}
 			{@const hier = kammern.fuehler.filter((f) => f.ort === ort)}
@@ -226,7 +228,10 @@
 						<label class="grid gap-1">{tr('Name')}<input class="{FIELD} w-full min-w-0" bind:value={f.name} maxlength="30" placeholder={tr('Fühler {n}', { n: i + 1 })} /></label>
 						<label class="grid gap-1">{tr('Typ')}<select class="{SELECT} w-full min-w-0" bind:value={f.typ}><option value="kabel">{tr('Kabelgebunden')}</option><option value="funk">{tr('Kabellos')}</option></select></label>
 						<div class="grid min-w-0 grid-cols-1 gap-1">{tr('Sensor Kern (Spitze)')}<EntityPicker value={f.entity} domains={['sensor', 'input_number', 'number']} onpick={(id) => (f.entity = id)} /></div>
-						<label class="grid gap-1">{tr('Ziel (°C)')}<input type="number" min="40" max="110" class="{FIELD} w-full min-w-0" value={f.ziel || ''} oninput={(e) => (f.ziel = Number(e.currentTarget.value))} placeholder="–" /></label>
+						<div class="grid grid-cols-2 gap-3 lg:grid-cols-1">
+							<label class="grid gap-1">{tr('Ziel (°C)')}<input type="number" min="40" max="110" class="{FIELD} w-full min-w-0" value={f.ziel || ''} oninput={(e) => (f.ziel = Number(e.currentTarget.value))} placeholder="–" /></label>
+							<label class="grid gap-1">{tr('Bereich (±)')}<input type="number" min="0" max={KERN_SPANNE_MAX} class="{FIELD} w-full min-w-0" value={f.spanne ?? 0} oninput={(e) => (f.spanne = Number(e.currentTarget.value))} /></label>
+						</div>
 						<div class="grid min-w-0 grid-cols-1 gap-1 sm:col-span-2 lg:col-span-1 lg:col-start-3">
 							{tr('Sensor Garraum (Griff, optional)')}
 							<EntityPicker value={f.garraum ?? ''} domains={['sensor', 'input_number', 'number']} onpick={(id) => (f.garraum = id)} />
@@ -268,7 +273,7 @@
 		<label class="grid gap-1 text-sm">{tr('Wenn sie so lange besteht (Minuten)')}<input type="number" min="1" max="60" class="{FIELD} w-full min-w-0" bind:value={warn.minuten} required /></label>
 		<div class="grid gap-1 lg:col-span-2">
 			<h3 class="text-sm font-medium">{tr('Kerntemperatur erreicht')}</h3>
-			{#if data.warnung.kern.length}<ul class="text-sm">{#each data.warnung.kern as k (k.entity)}<li>{k.name}: {k.ziel} °C</li>{/each}</ul>{/if}
+			{#if data.warnung.kern.length}<ul class="text-sm">{#each data.warnung.kern as k (k.entity)}<li>{k.name}: {kernZiel(k)} °C</li>{/each}</ul>{/if}
 			<p class={HINT}>{tr('Gemeldet wird jeder Kernfühler mit Sensor und Zieltemperatur. Beides stellst du unter „Grill einrichten“ ein.')}</p>
 		</div>
 		<label class="flex min-h-11 items-center gap-2 text-sm font-medium lg:col-span-2"><input type="checkbox" bind:checked={warn.an} />{tr('Warnungen eingeschaltet')}</label>
@@ -304,7 +309,7 @@
 					<h3 class="mb-2 text-sm font-semibold">{tr('Ablauf')}</h3>
 					<ol class="grid gap-2.5 text-sm">
 						{#each p.schritte as s, i (i)}
-							{@const soll = parseSoll(mitSpanne(s.soll, data.spanne))}
+							{@const soll = parseSoll(s.ort ? mitSpanne(s.soll, data.spannen[s.ort]) : s.soll)}
 							<li class="grid grid-cols-[3rem_minmax(0,1fr)] gap-3">
 								<span class="font-medium tabular-nums">{s.zeit}</span>
 								<span>{s.text}<span class="block text-xs text-muted">{s.ort === 'a' ? p.kammerA : s.ort === 'b' ? p.kammerB : s.wo}{soll ? ` · ${sollText(soll)}` : soll === null ? ` · ${tr('aus')}` : ''}</span></span>
