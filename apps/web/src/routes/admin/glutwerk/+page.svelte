@@ -30,7 +30,7 @@
 	/** Anzahl der Kernfühler einer Kammer ändern: vorhandene behalten, neue leer anhängen */
 	function setzeFuehler(ort: 'a' | 'b', n: number) {
 		const hier = kammern.fuehler.filter((f) => f.ort === ort).slice(0, n);
-		while (hier.length < n) hier.push({ ort, name: '', typ: 'kabel', entity: '', ziel: 0 });
+		while (hier.length < n) hier.push({ ort, name: '', typ: 'kabel', entity: '', garraum: '', ziel: 0 });
 		kammern.fuehler = [...kammern.fuehler.filter((f) => f.ort !== ort), ...hier];
 	}
 	let fuehler = $derived<('kammerA' | 'kammerB')[]>(data.kammern.anzahl === 1 ? ['kammerA'] : ['kammerA', 'kammerB']);
@@ -211,6 +211,7 @@
 		</fieldset>
 		<div class="border-t border-[var(--vc-line)] pt-4 sm:col-span-2">
 			<h3 class="font-medium">{tr('Kerntemperaturfühler')}</h3>
+			<p class={HINT}>{tr('Kabellose Fühler messen oft zwei Bereiche: den Kern an der Spitze und den Garraum am Griff. Dann beide Sensoren wählen.')}</p>
 			<p class={HINT}>{tr('Erscheinen in der Kachel ihrer Kammer. Mit Zieltemperatur meldet sich auch das Handy, sobald sie erreicht ist und die Warnungen eingeschaltet sind.')}</p>
 		</div>
 		{#each kammern.anzahl === 1 ? KAMMER_A : KAMMER_AB as ort (ort)}
@@ -223,8 +224,12 @@
 					<div class="grid gap-3 border-t border-[var(--vc-line)] pt-3 sm:grid-cols-2 items-start lg:grid-cols-[minmax(0,1fr)_11.5rem_minmax(0,1.6fr)_7rem]">
 						<label class="grid gap-1">{tr('Name')}<input class="{FIELD} w-full min-w-0" bind:value={f.name} maxlength="30" placeholder={tr('Fühler {n}', { n: i + 1 })} /></label>
 						<label class="grid gap-1">{tr('Typ')}<select class="{SELECT} w-full min-w-0" bind:value={f.typ}><option value="kabel">{tr('Kabelgebunden')}</option><option value="funk">{tr('Kabellos')}</option></select></label>
-						<div class="grid min-w-0 grid-cols-1 gap-1">{tr('Sensor')}<EntityPicker value={f.entity} domains={['sensor', 'input_number', 'number']} onpick={(id) => (f.entity = id)} /></div>
+						<div class="grid min-w-0 grid-cols-1 gap-1">{tr('Sensor Kern (Spitze)')}<EntityPicker value={f.entity} domains={['sensor', 'input_number', 'number']} onpick={(id) => (f.entity = id)} /></div>
 						<label class="grid gap-1">{tr('Ziel (°C)')}<input type="number" min="40" max="110" class="{FIELD} w-full min-w-0" value={f.ziel || ''} oninput={(e) => (f.ziel = Number(e.currentTarget.value))} placeholder="–" /></label>
+						<div class="grid min-w-0 grid-cols-1 gap-1 sm:col-span-2 lg:col-span-1 lg:col-start-3">
+							{tr('Sensor Garraum (Griff, optional)')}
+							<EntityPicker value={f.garraum ?? ''} domains={['sensor', 'input_number', 'number']} onpick={(id) => (f.garraum = id)} />
+						</div>
 					</div>
 				{/each}
 			</fieldset>

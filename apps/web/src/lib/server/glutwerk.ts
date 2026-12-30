@@ -228,7 +228,7 @@ export const beendeTest = () => void (test = null);
 /** Was die Widgets zeigen: manueller Modus oder aktiver Plan – oder während eines Testlaufs der Testplan */
 export function glutAnzeige() {
 	const t = getTest();
-	const fuehler = getFuehler().map((f) => ({ ...f, ist: messwert(f.entity) }));
+	const fuehler = getFuehler().map((f) => ({ ...f, ist: messwert(f.entity), garIst: messwert(f.garraum ?? '') }));
 	if (!t) {
 		const plan = getLaufend();
 		const w = plan.manuell ? null : wartet();

@@ -20,9 +20,9 @@
 	let liste = $derived(mitZeit(glut.plan));
 	let alle = $derived(abschnitte(liste, ort));
 	// Kernfühler ohne Messwert (nicht eingesteckt, ausgeschaltet) erscheinen nur im Editor
-	let kern = $derived(glut.kern(ort).filter((f) => editing || f.ist != null));
+	let kern = $derived(glut.kern(ort).filter((f) => editing || f.ist != null || f.garIst != null));
 	// Ohne Sollwert im Plan und ohne aktiven Kernfühler wird die Kammer nicht gebraucht – im Editor bleibt sie blass sichtbar
-	let gebraucht = $derived(!(ort === 'b' && glut.plan.anzahl === 1) && (!liste.length || alle.length > 0 || kern.some((f) => f.ist != null)));
+	let gebraucht = $derived(!(ort === 'b' && glut.plan.anzahl === 1) && (!liste.length || alle.length > 0 || kern.some((f) => f.ist != null || f.garIst != null)));
 	let soll = $derived(sollBei(alle, glut.jetzt));
 	let spaeter = $derived(alle.find((a) => a.von > glut.jetzt));
 	let naechster = $derived(liste.find((s) => s.ort === ort && s.t > glut.jetzt));
@@ -69,6 +69,7 @@
 					<svg role="img" aria-label={f.typ === 'funk' ? tr('kabellos') : tr('mit Kabel')} class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(var(--wd-rgb), .65)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d={FUEHLER_ICON[f.typ]} /></svg>
 					<span class="wd-sub min-w-0 truncate">{f.name}</span></span>
 					<span class="block text-[15px] leading-5 tabular-nums" style="color:{fertig ? ACCENTS.gruen : 'var(--wd-fg)'}"><b class="font-semibold">{fertig ? '✓ ' : ''}{f.ist == null ? '–' : fmtNum(f.ist, 0) + '°'}</b>{#if f.ziel}<span class="wd-sub">{` / ${f.ziel}°`}</span>{/if}</span>
+					{#if f.garraum}<span class="wd-sub block truncate text-[13px] leading-4 tabular-nums">{tr('Garraum')} {f.garIst == null ? '–' : fmtNum(f.garIst, 0) + '°'}</span>{/if}
 				</li>
 			{/each}
 		</ul>

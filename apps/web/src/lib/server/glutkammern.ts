@@ -39,19 +39,18 @@ export function saveKammern(roh: Partial<GlutKammern>) {
 	const kammerB = anzahl === 1 ? alt.kammerB : txt(roh.kammerB); // bleibt gemerkt, falls die zweite Kammer zurückkommt
 	if (!kammerA || !kammerB) throw new Error('Bitte jeder Kammer einen Namen geben.');
 	if (anzahl === 2 && kammerA.toLowerCase() === kammerB.toLowerCase()) throw new Error('Die Kammern brauchen verschiedene Namen.');
+	const sensor = (v: unknown) => (/^(sensor|input_number|number)\.[a-z0-9_]+$/.test(String(v)) ? String(v) : '');
 	const liste = Array.isArray(roh.fuehler) ? roh.fuehler : [];
 	const fuehler = (['a', 'b'] as const).flatMap((ort) =>
 		liste.filter((f) => f?.ort === ort).slice(0, FUEHLER_MAX).map((f, i): Kernfuehler => {
 			const ziel = Math.round(Number(f.ziel) || 0);
 			if (ziel && (ziel < 40 || ziel > 110)) throw new Error('Die Zieltemperatur eines Kernfühlers muss zwischen 40 und 110 °C liegen.');
-			const entity = String(f.entity ?? '');
-			return { ort, name: txt(f.name) || `Fühler ${i + 1}`, typ: f.typ === 'funk' ? 'funk' : 'kabel', entity: /^(sensor|input_number|number)\.[a-z0-9_]+$/.test(entity) ? entity : '', ziel };
+			return { ort, name: txt(f.name) || `Fühler ${i + 1}`, typ: f.typ === 'funk' ? 'funk' : 'kabel', entity: sensor(f.entity), garraum: sensor(f.garraum), ziel };
 		})
 	);
-	const sensor = (v: unknown) => (/^(sensor|input_number|number)\.[a-z0-9_]+$/.test(String(v)) ? String(v) : '');
 	const randGrad = Math.min(80, Math.max(0, Math.round(Number(roh.randGrad ?? 5)) || 0));
-	const belegt = fuehler.map((f) => f.entity).filter(Boolean);
-	if (new Set(belegt).size < belegt.length) throw new Error('Jeder Kernfühler braucht einen eigenen Sensor.');
+	const belegt = fuehler.flatMap((f) => [f.entity, f.garraum]).filter(Boolean);
+	if (new Set(belegt).size < belegt.length) throw new Error('Jeder Messbereich eines Kernfühlers braucht einen eigenen Sensor.');
 	setSetting(KEY, { anzahl, kammerA, kammerB, fuehler, sensorA: sensor(roh.sensorA), sensorB: sensor(roh.sensorB), rand: roh.rand !== false, randGrad } satisfies GlutKammern);
 }
 /** Kernfühler der vorhandenen Kammern */

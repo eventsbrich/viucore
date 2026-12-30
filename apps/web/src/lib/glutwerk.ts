@@ -22,7 +22,7 @@ export interface Glutwerk {
 	zutaten: string; // eine je Zeile
 	zubereitung: string; // ein Absatz je Zeile
 	anzahl?: 1 | 2; // nur in der Anzeige: Zahl der Kammern
-	fuehler?: (Kernfuehler & { ist: number | null })[]; // nur in der Anzeige: Kerntemperaturen mit Messwert
+	fuehler?: (Kernfuehler & { ist: number | null; garIst: number | null })[]; // nur in der Anzeige: Kern- und Garraumtemperatur mit Messwert
 	spanne?: number; // nur in der Anzeige: Breite des Sollbereichs (± °C) um feste Sollwerte
 	warten?: { ort: 'a' | 'b'; ab: number; ist: number | null }; // nur in der Anzeige: Rezept wartet auf die Solltemperatur
 	manuell?: { seit: number }; // nur in der Anzeige: Sollwerte kommen vom Tablet statt aus dem Zeitplan
@@ -51,7 +51,8 @@ export interface Kernfuehler {
 	ort: 'a' | 'b';
 	name: string;
 	typ: 'kabel' | 'funk';
-	entity: string; // '' = noch nicht verbunden
+	entity: string; // Kern (Spitze), '' = noch nicht verbunden
+	garraum?: string; // zweiter Messbereich am Griff: Garraum direkt am Fleisch, '' = hat der Fühler nicht
 	ziel: number; // Kerntemperatur in °C, 0 = ohne Ziel
 }
 export const FUEHLER_MAX = 4; // je Kammer
