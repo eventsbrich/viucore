@@ -323,12 +323,17 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		component: Timer
 	},
 	fan: {
-		type: 'fan', group: 'Steuerung', name: 'Lüfter-Stufen', description: 'Ventilator oder Dunstabzug mit Stufenknöpfen',
+		type: 'fan', group: 'Steuerung', name: 'Lüfter-Stufen', description: 'Ventilator oder Dunstabzug mit Stufen, auf Wunsch mit Betriebsart, Timer und Tastenlicht',
 		icon: 'M12 12a2 2 0 1 0 0-.01M12 10c0-4 1-7 4-7s2 5-4 7M14 12c4 0 7 1 7 4s-5 2-7-4M12 14c0 4-1 7-4 7s-2-5 4-7M10 12c-4 0-7-1-7-4s5-2 7 4', size: { w: 520, h: 140 }, defaults: { name: '', steps: '', color: 'tuerkis' },
 		fields: [
 			{ key: 'entity', label: 'Lüfter', kind: 'entity', domains: ['fan'] },
 			{ key: 'name', label: 'Anzeigename', kind: 'text' },
 			{ key: 'steps', label: 'Anzahl Stufen', kind: 'select', options: opt(['', 'Automatisch'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['8', '8'], ['10', '10']) },
+			{ key: 'betriebEntity', label: 'Betriebsart (Aus, Ein, Automatik)', kind: 'entity', domains: ['climate'], optional: true },
+			{ key: 'tempoEntity', label: 'Echte Drehzahl (%)', kind: 'entity', domains: SENSORS, optional: true },
+			{ key: 'timerEntity', label: 'Timer (Minuten)', kind: 'entity', domains: ['number'], optional: true },
+			{ key: 'lichtEntity', label: 'Tastenlicht', kind: 'entity', domains: ['light'], optional: true },
+			{ key: 'sperreEntity', label: 'Kindersicherung (nur Anzeige)', kind: 'entity', domains: ['lock'], optional: true },
 			{ key: 'color', label: 'Farbe', kind: 'select', options: ACCENT_OPTIONS }
 		],
 		component: FanSteps
