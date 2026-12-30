@@ -21,8 +21,8 @@
 	let alle = $derived(abschnitte(liste, ort));
 	// Kernfühler ohne Messwert (nicht eingesteckt, ausgeschaltet) erscheinen nur im Editor
 	let kern = $derived(glut.kern(ort).filter((f) => editing || f.ist != null || f.garIst != null));
-	// Ohne Sollwert im Plan und ohne aktiven Kernfühler wird die Kammer nicht gebraucht – im Editor bleibt sie blass sichtbar
-	let gebraucht = $derived(!(ort === 'b' && glut.plan.anzahl === 1) && (!liste.length || alle.length > 0 || kern.some((f) => f.ist != null || f.garIst != null)));
+	// Die Kammer erscheint erst, wenn einer ihrer Fühler (Kammertemperatur oder Kernfühler) einen Wert liefert – im Editor bleibt sie blass sichtbar
+	let gebraucht = $derived(!(ort === 'b' && glut.plan.anzahl === 1) && (ist != null || kern.some((f) => f.ist != null || f.garIst != null)));
 	let soll = $derived(sollBei(alle, glut.jetzt));
 	let spaeter = $derived(alle.find((a) => a.von > glut.jetzt));
 	let naechster = $derived(liste.find((s) => s.ort === ort && s.t > glut.jetzt));
@@ -97,6 +97,6 @@
 	<div class="flex items-center gap-1.5 text-[16px] font-semibold" style="color:{status.farbe}">
 		<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d={status.d} /></svg>{status.text}
 	</div>
-	<div class="wd-sub w-full truncate text-center text-[13px]">{!gebraucht ? tr('Ohne Sollwert auf dem Tablet ausgeblendet') : glut.plan.manuell ? tr('Manuell seit {zeit}', { zeit: new Date(glut.plan.manuell.seit).toLocaleTimeString(gebiet(), { hour: '2-digit', minute: '2-digit' }) }) : naechster ? `${tr('in {dauer}', { dauer: dauer(naechster.t - glut.jetzt) })} · ${naechster.text}` : liste.length ? tr('Keine weiteren Schritte') : tr('Kein Plan')}</div>
+	<div class="wd-sub w-full truncate text-center text-[13px]">{!gebraucht ? tr('Ohne aktiven Fühler ausgeblendet') : glut.plan.manuell ? tr('Manuell seit {zeit}', { zeit: new Date(glut.plan.manuell.seit).toLocaleTimeString(gebiet(), { hour: '2-digit', minute: '2-digit' }) }) : naechster ? `${tr('in {dauer}', { dauer: dauer(naechster.t - glut.jetzt) })} · ${naechster.text}` : liste.length ? tr('Keine weiteren Schritte') : tr('Kein Plan')}</div>
 </div>
 {/if}

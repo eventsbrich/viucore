@@ -213,7 +213,7 @@ export const EN_ADMIN3: Record<string, string> = {
 	"Am Tablet läuft der manuelle Modus. Der aktive Plan ruht solange.": "Manual mode is running on the tablet. The active plan is on hold.",
 	"Beenden": "End",
 	"Sollwert gesetzt": "Target set",
-	"Ohne Sollwert auf dem Tablet ausgeblendet": "Hidden on the tablet without a target",
+	"Ohne aktiven Fühler ausgeblendet": "Hidden without an active probe",
 	"Manuell seit {zeit}": "Manual since {zeit}",
 	"Manueller Modus": "Manual mode",
 	"an seit {zeit}": "on since {zeit}",
