@@ -75,7 +75,7 @@
 		return d.toLocaleTimeString(gebiet(), { hour: '2-digit', minute: '2-digit' });
 	};
 
-	const linie = (pp: Punkt[]) => pp.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+	const linie = (pp: Punkt[], stufen = false) => pp.map((p, i) => (i && stufen ? `H${x(p.t).toFixed(1)}V${y(p.v).toFixed(1)}` : `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`)).join('');
 	const band = (pp: Punkt[]) => {
 		const b = pp.filter((p) => p.lo != null && p.hi != null);
 		if (b.length < 2) return '';
@@ -147,7 +147,7 @@
 					{#if r.punkte.length === 1}
 						<circle cx={x(r.punkte[0].t)} cy={y(r.punkte[0].v)} r="5" fill={r.farbe} />
 					{:else}
-						<path d={linie(r.punkte)} fill="none" stroke={r.farbe} stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" class="zeichnen" pathLength="1" />
+						<path d={linie(r.punkte, r.stufen)} fill="none" stroke={r.farbe} stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" class="zeichnen" pathLength="1" />
 					{/if}
 				{/if}
 			{/each}

@@ -3,7 +3,7 @@
 
 export type DetailReihe = { entity: string; name?: string };
 export type Detail =
-	| { titel?: string; farbe?: string; reihen: DetailReihe[] }
+	| { titel?: string; farbe?: string; reihen: DetailReihe[]; stufen?: boolean } // stufen: Wert gilt bis zur nächsten Meldung (keine schrägen Linien)
 	| { titel?: string; hardware: { system: string; anzeige: string } };
 
 /** Feste Reihenfolge der Reihenfarben (geprüft auf Farbfehlsichtigkeit, je Hell/Dunkel eigene Stufen) */
@@ -15,4 +15,4 @@ export const reihen = (...r: [unknown, unknown?][]): DetailReihe[] =>
 	r.filter(([e]) => typeof e === 'string' && e).map(([e, n]) => ({ entity: String(e), name: n ? String(n) : undefined }));
 
 export type Punkt = { t: number; v: number; lo?: number; hi?: number };
-export type DiagrammReihe = { key: string; name: string; farbe: string; art: 'linie' | 'band' | 'summe'; punkte: Punkt[]; schritt?: number };
+export type DiagrammReihe = { key: string; name: string; farbe: string; art: 'linie' | 'band' | 'summe'; punkte: Punkt[]; schritt?: number; stufen?: boolean };

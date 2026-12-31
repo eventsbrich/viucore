@@ -74,7 +74,8 @@
 				art: g?.art ?? 'linie',
 				punkte,
 				aktuell,
-				schritt: g?.schritt
+				schritt: g?.schritt,
+				stufen: 'stufen' in detail && !!detail.stufen && (g?.art ?? 'linie') === 'linie'
 			};
 		});
 	});

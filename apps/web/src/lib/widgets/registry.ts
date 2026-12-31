@@ -21,6 +21,7 @@ import Geraete from './Geraete.svelte';
 import Hardware from './Hardware.svelte';
 import Battery from './Battery.svelte';
 import Gauge from './Gauge.svelte';
+import Gasflasche from './Gasflasche.svelte';
 import Chart from './Chart.svelte';
 import Notice from './Notice.svelte';
 import Waste from './Waste.svelte';
@@ -797,6 +798,20 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		],
 		component: Gauge,
 		detail: (p) => ({ titel: String(p.name ?? ''), farbe: String(p.color ?? ''), reihen: reihen([p.entity, p.name]) })
+	},
+	gasflasche: {
+		type: 'gasflasche', group: 'Energie', name: 'Gasflasche', description: 'Füllstand mit Verlauf, Verbrauch und geschätzter Reichweite',
+		icon: 'M9 8V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4M12 5v3M9 8h6a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3zM6 14h12', size: { w: 360, h: 250 }, defaults: { name: '', kg: '11', tage: '30', warn: '20', color: 'blau' },
+		fields: [
+			{ key: 'entity', label: 'Füllstand in %', kind: 'entity', domains: SENSORS },
+			{ key: 'name', label: 'Anzeigename', kind: 'text' },
+			{ key: 'kg', label: 'Gas bei voller Flasche (kg)', kind: 'text', placeholder: '11' },
+			{ key: 'tage', label: 'Zeitraum', kind: 'select', options: opt(['1', '1 Tag'], ['7', '7 Tage'], ['30', '30 Tage'], ['90', '90 Tage'], ['365', '1 Jahr']) },
+			{ key: 'warn', label: 'Rot ab (%)', kind: 'text', placeholder: '20' },
+			{ key: 'color', label: 'Farbe', kind: 'select', options: ACCENT_OPTIONS }
+		],
+		component: Gasflasche,
+		detail: (p) => ({ titel: String(p.name ?? ''), farbe: String(p.color ?? ''), reihen: reihen([p.entity, p.name]), stufen: true })
 	},
 	chart: {
 		type: 'chart', group: 'Energie', name: 'Verlauf', description: 'Diagramm, das sich selbst zeichnet, mit Min/Max',
