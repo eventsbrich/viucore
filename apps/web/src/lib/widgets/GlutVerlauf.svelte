@@ -104,7 +104,8 @@
 	const L = 46, R = 20;
 	let ACHSE = $derived(bedienbar ? 74 : 26); // Zeitachse, darunter die Auswahl des Ausschnitts
 	const ZEILE = 22; // Legende der Kernfühler unter dem Namen der Kammer
-	let KOPF = $derived(akkus.length ? 68 : 46);
+	let kopflos = $derived(!!glut.plan.manuell && !glut.test); // ohne Zeitplan gibt es keinen Namen, der etwas sagt
+	let KOPF = $derived((kopflos ? 10 : 46) + (akkus.length ? 22 : 0));
 	/** Kurven der Fühler einer Kammer; ein Fühler ohne einen einzigen Wert im Zeitraum fehlt */
 	const reihenVon = (ort: 'a' | 'b') => {
 		if (fuehler === 'nein') return [];
@@ -180,15 +181,11 @@
 
 <div class="relative h-full w-full overflow-hidden {CARD}">
 	{#if liste.length > 1}
-		<div class="absolute top-3 right-5 left-5 flex items-center justify-between gap-4">
+		{#if !kopflos}<div class="absolute top-3 right-5 left-5 flex items-center">
 			<span class="wd-label truncate text-[16px]">{#if glut.test}<span class="mr-2 rounded-full px-2 py-0.5 text-[12px] font-semibold" style="background:#ffb878;color:#1d1a33">{tr('Testlauf')}</span>{/if}{schritt ? `${uhr(wahl!)} · ${schritt.text || glut.name}` : glut.name}</span>
-			<span class="wd-sub flex shrink-0 items-center gap-4 text-[13px]">
-				<span class="flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><path d="M0 3h22" stroke="currentColor" stroke-width="2.5" /></svg>{tr('Ist')}</span>
-				<span class="flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><path d="M0 3h22" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4" /></svg>{tr('Soll')}</span>
-			</span>
-		</div>
+		</div>{/if}
 		{#if akkus.length}
-			<div class="wd-sub absolute top-[38px] right-5 left-5 flex h-6 items-center gap-5 overflow-hidden text-[14px] whitespace-nowrap tabular-nums" aria-label={tr('Akku der kabellosen Fühler')} role="group">
+			<div style="top:{kopflos ? 6 : 38}px" class="wd-sub absolute right-5 left-5 flex h-6 items-center gap-5 overflow-hidden text-[14px] whitespace-nowrap tabular-nums" aria-label={tr('Akku der kabellosen Fühler')} role="group">
 				{#each akkus as f, i (i)}<span class="flex min-w-0 items-center gap-1.5"><AkkuBild prozent={f.akkuIst!} /><span class="truncate">{f.kammer} · {f.name}</span><b class="font-semibold" style="color:var(--wd-fg)">{akkuText(f)}</b></span>{/each}
 			</div>
 		{/if}
@@ -237,7 +234,13 @@
 			{/each}
 			{#each marken as m (m)}<text x={x(m)} y={h - ACHSE + 17} text-anchor="middle" fill="rgba(var(--wd-rgb), .6)" font-size="12">{uhr(m)}</text>{/each}
 			{#if imPlan}<path d="M{x(glut.jetzt)} {felder[0].oben}V{h - ACHSE}" stroke="var(--wd-fg)" stroke-width="1.5" opacity=".7" />{/if}
-			{#if wahl != null}<path d="M{x(wahl)} {felder[0].oben}V{h - ACHSE}" stroke="var(--wd-fg)" stroke-width="1" stroke-dasharray="2 3" />{/if}
+			{#if wahl != null}<path d="M{x(wahl)} {felder[0].oben}V{h - ACHSE}" stroke="var(--wd-fg)" stroke-width="1" stroke-dasharray="2 3" />
+				{#if kopflos}
+					{@const mx = Math.max(L + 24, Math.min(w - R - 24, x(wahl)))}
+					<rect x={mx - 24} y={felder[0].oben + 2} width="48" height="20" rx="6" fill="#4a4470" />
+					<text x={mx} y={felder[0].oben + 16.5} text-anchor="middle" font-size="13" font-weight="600" fill="#fff">{uhr(wahl)}</text>
+				{/if}
+			{/if}
 		</svg>
 		{#if bedienbar}
 			<div class="absolute right-5 bottom-2.5 left-5 flex items-center justify-center gap-1.5" role="group" aria-label={tr('Zeitraum')}>

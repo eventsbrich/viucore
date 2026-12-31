@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { CoverLook, IconSet, Theme, ToggleLook, UiPrefs } from '#lib/ui.ts';
 import { join } from 'node:path';
+import { ALLE_FONTS, fontSlug } from '#lib/fonts.ts';
 import { VIUCORE_DATA } from '$app/env/private';
 import { getSetting, setSetting } from './db';
 
@@ -42,11 +43,9 @@ export function uiPrefs(): UiPrefs {
 }
 
 /** Vorschläge – jede andere Google-Schrift geht auch */
-export const TEXT_FONTS = ['Inter', 'Sora', 'Geist', 'Space Grotesk', 'Manrope', 'DM Sans', 'Outfit', 'Lexend', 'Nunito', 'Poppins', 'Rubik', 'Quicksand', 'Montserrat'];
-export const NUM_FONTS = ['Sora', 'Inter', 'Geist Mono', 'JetBrains Mono', 'Space Mono', 'IBM Plex Mono', 'Roboto Mono', 'DM Mono'];
+export { TEXT_FONTS, NUM_FONTS, fontSlug } from '#lib/fonts.ts';
 
 const FONT_DIR = join(VIUCORE_DATA, 'fonts');
-export const fontSlug = (f: string) => f.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const validFontName = (f: string) => /^[A-Za-z0-9 ]{2,40}$/.test(f.trim());
 export const validColor = (c: string) => /^#[0-9a-f]{6}$/i.test(c);
 export const fontInstalled = (f: string) => existsSync(join(FONT_DIR, fontSlug(f), 'font.css'));
@@ -138,6 +137,21 @@ export async function installFont(family: string): Promise<void> {
 		throw e;
 	}
 	cache = null;
+}
+
+/** Schrift eines Textfelds beim ersten Abruf holen – nur aus der festen Liste, die Route ist ohne Anmeldung erreichbar */
+const holt = new Map<string, Promise<boolean>>();
+export function holeSchrift(path: string): Promise<boolean> {
+	const name = ALLE_FONTS.find((f) => path === `${fontSlug(f)}/font.css`);
+	if (!name) return Promise.resolve(false);
+	let p = holt.get(name);
+	if (!p) {
+		p = installFont(name).then(() => true, () => false);
+		holt.set(name, p);
+		// nach einem Fehler (z. B. ohne Internet) frühestens nach 5 Minuten neu versuchen
+		p.then((ok) => (ok ? holt.delete(name) : setTimeout(() => holt.delete(name), 300_000).unref()));
+	}
+	return p;
 }
 
 /** Beim Start: fehlende Schriften im Hintergrund nachladen (ohne Internet bleibt die Systemschrift) */

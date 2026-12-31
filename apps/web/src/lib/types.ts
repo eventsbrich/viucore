@@ -1,5 +1,6 @@
 // Gemeinsame Typen für Server und Browser
 import { ausschluss, ausgeschlossen, listenModus, type ListenIds } from '#lib/topliste.ts';
+import { regeln } from './textregeln.ts';
 
 export interface HaState {
 	entity_id: string;
@@ -80,6 +81,7 @@ export function layoutEntities(l: PageLayout, house: string[] = [], listen: List
 		for (const [k, v] of Object.entries(w.props)) {
 			if ((k === 'entity' || k.endsWith('Entity')) && typeof v === 'string' && v) ids.add(v);
 		}
+		if (w.type === 'text') for (const r of regeln(w.props.regeln)) if (r.entity) ids.add(r.entity);
 		const e = w.props.entity;
 		if (w.type === 'alexa' && typeof e === 'string' && e.startsWith('media_player.')) {
 			const base = e.split('.')[1];

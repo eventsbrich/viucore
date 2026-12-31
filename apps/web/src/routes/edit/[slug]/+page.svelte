@@ -13,6 +13,7 @@
 	import { MOTIVE, motivDef, motivFarbe } from '#lib/backgrounds/motive.ts';
 	import EntityPicker from '#lib/editor/EntityPicker.svelte';
 	import FieldInput from '#lib/editor/FieldInput.svelte';
+	import RegelListe from '#lib/editor/RegelListe.svelte';
 	import { KACHEL_MAX, KNOPF_MAX, KNOPF_STANDARD, hatKachel, rahmenKlasse, rundungStil } from '#lib/rundung.ts';
 	import KnopfFarbe from '#lib/editor/KnopfFarbe.svelte';
 	import KnopfFrage from '#lib/editor/KnopfFrage.svelte';
@@ -758,6 +759,8 @@
 										</label>
 									{:else if f.kind === 'photo'}
 										<PhotoField label={tr(f.label ?? '')} value={String(selected.props[f.key] ?? '')} onchange={(v) => change(() => (selected!.props[f.key] = v))} />
+									{:else if f.kind === 'regeln'}
+										<RegelListe label={tr(f.label ?? '')} value={selected.props[f.key]} entity={String(selected.props.entity ?? '')} feldCls={fieldCls} aendern={(r) => change(() => (selected!.props[f.key] = r))} tippen={(r) => (selected!.props[f.key] = r)} beginn={beginEdit} ende={endEdit} />
 									{:else if f.kind === 'webhook'}
 										<label class="flex flex-col gap-1.5">
 											<span class="text-sm font-medium">{tr(f.label ?? '')}</span>

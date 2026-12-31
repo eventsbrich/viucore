@@ -72,6 +72,8 @@ import Einkaufszettel from './Einkaufszettel.svelte';
 import Seitenfenster from './Seitenfenster.svelte';
 import { ACCENT_OPTIONS, ICON_OPTIONS, ICONS } from './util';
 import { reihen, type Detail } from './detail';
+import { ALLE_FONTS } from '#lib/fonts.ts';
+import { regeln } from '#lib/textregeln.ts';
 import { LOOKS } from '#lib/menu.ts';
 import { LINE_STYLES } from '#lib/house/lineStyles.ts';
 
@@ -85,6 +87,7 @@ export type Field = { show?: (p: Record<string, unknown>) => boolean } & (
 	| { key: string; label: string; kind: 'agent' }
 	| { key: string; label: string; kind: 'webhook' }
 	| { key: string; label: string; kind: 'photo' }
+	| { key: string; label: string; kind: 'regeln' }
 	| { key: string; label: string; kind: 'hwsystem' }
 	| { key: string; label: string; kind: 'range'; min: number; max: number; step: number; def: number; unit?: string }
 );
@@ -114,6 +117,9 @@ export interface EntityInfo {
 	state: string;
 	unit: string;
 }
+
+/** Textfeld: hat selbst oder über eine Regel ein Symbol */
+const mitSymbol = (p: Record<string, unknown>) => !!p.icon || regeln(p.regeln).some((r) => r.icon);
 
 // Fahrzeug-Entitäten anhand typischer Namen von „Volkswagen Connect“ / „FordPass“ finden
 function vehicleAutofill(prefix: string, all: EntityInfo[]): Record<string, string> {
@@ -210,13 +216,23 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		component: Countdown
 	},
 	text: {
-		type: 'text', group: 'Basis', name: 'Text', description: 'Überschrift oder freier Hinweis',
+		type: 'text', group: 'Basis', name: 'Textfeld', description: 'Überschrift oder Hinweis mit Symbol und eigener Schrift – der Text kann sich nach einer Entität richten',
 		icon: 'M4 7V4h16v3M9 20h6M12 4v16', size: { w: 420, h: 80 }, defaults: { text: 'Neuer Text', size: 'm', align: 'left', weight: 'medium' },
 		fields: [
 			{ key: 'text', label: 'Text', kind: 'text', multiline: true },
-			{ key: 'size', label: 'Größe', kind: 'select', options: opt(['s', 'Klein'], ['m', 'Mittel'], ['l', 'Groß'], ['xl', 'Riesig']) },
+			{ key: 'entity', label: 'Entität (optional, für {wert} und die Regeln)', kind: 'entity', domains: [], optional: true },
+			{ key: 'regeln', label: 'Wenn – dann', kind: 'regeln' },
+			{ key: 'font', label: 'Schriftart', kind: 'select', options: [{ value: '', label: 'Wie im Design' }, ...ALLE_FONTS.map((f) => ({ value: f, label: f }))] },
+			{ key: 'size', label: 'Größe', kind: 'select', options: opt(['s', 'Klein'], ['m', 'Mittel'], ['l', 'Groß'], ['xl', 'Riesig'], ['frei', 'Eigene Größe']) },
+			{ key: 'px', label: 'Schriftgröße', kind: 'range', min: 10, max: 200, step: 1, def: 28, unit: 'px', show: (p) => p.size === 'frei' },
 			{ key: 'weight', label: 'Schriftstärke', kind: 'select', options: opt(['light', 'Leicht'], ['medium', 'Normal'], ['bold', 'Fett']) },
-			{ key: 'align', label: 'Ausrichtung', kind: 'select', options: opt(['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']) }
+			{ key: 'align', label: 'Ausrichtung', kind: 'select', options: opt(['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']) },
+			{ key: 'farbe', label: 'Textfarbe', kind: 'select', options: [{ value: '', label: 'Wie im Design' }, ...ACCENT_OPTIONS] },
+			{ key: 'icon', label: 'Symbol', kind: 'select', options: [{ value: '', label: 'Kein Symbol' }, ...ICON_OPTIONS.filter((o) => o.value)] },
+			{ key: 'iconOrt', label: 'Platz des Symbols', kind: 'select', options: opt(['links', 'Links'], ['rechts', 'Rechts'], ['oben', 'Oben']), show: mitSymbol },
+			{ key: 'iconFarbe', label: 'Symbolfarbe', kind: 'select', options: [{ value: '', label: 'Wie der Text' }, ...ACCENT_OPTIONS], show: mitSymbol },
+			{ key: 'iconGroesse', label: 'Symbolgröße', kind: 'range', min: 50, max: 400, step: 10, def: 120, unit: '%', show: mitSymbol },
+			{ key: 'karte', label: 'Auf einer Kachel', kind: 'select', options: opt(['nein', 'Nein'], ['ja', 'Ja']) }
 		],
 		component: Text
 	},
