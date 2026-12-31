@@ -810,7 +810,8 @@ export const WIDGETS: Record<string, WidgetDef> = {
 			{ key: 'entity', label: 'Füllstand in %', kind: 'entity', domains: SENSORS },
 			{ key: 'name', label: 'Anzeigename', kind: 'text' },
 			{ key: 'kg', label: 'Gas bei voller Flasche (kg)', kind: 'text', placeholder: '11' },
-			{ key: 'tage', label: 'Zeitraum', kind: 'select', options: opt(['1', '1 Tag'], ['7', '7 Tage'], ['30', '30 Tage'], ['90', '90 Tage'], ['365', '1 Jahr']) },
+			{ key: 'tage', label: 'Zeitachse beim Start', kind: 'select', options: opt(['1', '1 Tag'], ['7', '7 Tage'], ['30', '30 Tage'], ['90', '90 Tage'], ['365', '1 Jahr']) },
+			{ key: 'zeitwahl', label: 'Knöpfe für die Zeitachse', kind: 'select', options: opt(['', 'An'], ['nein', 'Aus']) },
 			{ key: 'warn', label: 'Rot ab (%)', kind: 'text', placeholder: '20' },
 			{ key: 'color', label: 'Farbe', kind: 'select', options: ACCENT_OPTIONS }
 		],
