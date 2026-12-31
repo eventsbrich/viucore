@@ -2,6 +2,9 @@
 import { t as tr } from './i18n.svelte.ts';
 import { LEER, abschnitte, mitZeit, simuliere, type Glutwerk } from './glutwerk.ts';
 
+/** Erfundene Kerntemperatur: steigt erst schnell, dann langsam aufs Ziel */
+const testKern = (ziel: number, anteil: number) => 8 + ((ziel || 74) - 8) * anteil ** 0.6;
+
 class Stand {
 	plan = $state<Glutwerk>(LEER);
 	jetzt = $state(Date.now());
@@ -20,14 +23,20 @@ class Stand {
 	/** Erfundener Verlauf bis jetzt; null = kein Testlauf, dann gelten die echten Werte */
 	testVerlauf = (ort: 'a' | 'b') => this.kurven?.[ort].filter((p) => p.t <= this.jetzt) ?? null;
 
+	private anteil(ort: 'a' | 'b', t: number) {
+		const a = abschnitte(mitZeit(this.plan), ort);
+		return a.length ? Math.min(1, Math.max(0, (t - a[0].von) / (a.at(-1)!.bis - a[0].von))) : 0;
+	}
+	/** Erfundene Kernkurve bis jetzt; null = kein Testlauf */
+	testKernkurve = (ort: 'a' | 'b', ziel: number) => this.testVerlauf(ort)?.map((p) => ({ t: p.t, v: testKern(ziel, this.anteil(ort, p.t)) })) ?? null;
+
 	/** Kernfühler einer Kammer; im Testlauf steigt die Temperatur bis zum Ende der Kammer aufs Ziel */
 	kern = (ort: 'a' | 'b') => {
 		const hier = (this.plan.fuehler ?? []).filter((f) => f.ort === ort);
 		if (!this.test) return hier;
-		const a = abschnitte(mitZeit(this.plan), ort);
-		const anteil = a.length ? Math.min(1, Math.max(0, (this.jetzt - a[0].von) / (a.at(-1)!.bis - a[0].von))) : 0;
+		const anteil = this.anteil(ort, this.jetzt);
 		const kammer = this.testVerlauf(ort)?.at(-1)?.v ?? null;
-		return hier.map((f) => ({ ...f, garIst: f.garraum && kammer != null ? Math.round(kammer) : null, ist: Math.round(8 + ((f.ziel || 74) - 8) * anteil ** 0.6), ...(f.akku && { akkuIst: Math.round(90 - 40 * anteil), akkuMin: Math.round(600 - 300 * anteil) }) }));
+		return hier.map((f) => ({ ...f, garIst: f.garraum && kammer != null ? Math.round(kammer) : null, ist: Math.round(testKern(f.ziel, anteil)), ...(f.akku && { akkuIst: Math.round(90 - 40 * anteil), akkuMin: Math.round(600 - 300 * anteil) }) }));
 	};
 
 	private ticken = () => {

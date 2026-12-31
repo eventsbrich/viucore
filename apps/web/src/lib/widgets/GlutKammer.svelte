@@ -6,7 +6,7 @@
 	import { glut } from '#lib/glutwerk.svelte.ts';
 	import { abschnitte, abweichung, kernStand, kernZiel, mitZeit, sollBei, sollText } from '#lib/glutwerk.ts';
 	import AkkuBild from './AkkuBild.svelte';
-	import { akkuText, dauer, gradZahl } from './glut';
+	import { akkuText, dauer, gradZahl, kernFarben } from './glut';
 	import { num, CARD, ACCENTS } from './util';
 
 	let { kammer = 'a', entity = '', toleranz = 10, color = 'orange', kernBogen = '', kernFarbe = 'lila', zahlFarbe = '', editing = false }: { kammer?: string; entity?: string; toleranz?: number | string; color?: string; kernBogen?: string; kernFarbe?: string; zahlFarbe?: string; editing?: boolean } = $props();
@@ -21,7 +21,7 @@
 	let liste = $derived(mitZeit(glut.plan));
 	let alle = $derived(abschnitte(liste, ort));
 	// Kernfühler ohne Messwert (nicht eingesteckt, ausgeschaltet) erscheinen nur im Editor
-	let kern = $derived(glut.kern(ort).filter((f) => editing || f.ist != null || f.garIst != null));
+	let kern = $derived(glut.kern(ort).map((f, nr) => ({ ...f, nr })).filter((f) => editing || f.ist != null || f.garIst != null));
 	// Die Kammer erscheint erst, wenn einer ihrer Fühler (Kammertemperatur oder Kernfühler) einen Wert liefert – im Editor bleibt sie blass sichtbar
 	let gebraucht = $derived(!(ort === 'b' && glut.plan.anzahl === 1) && (ist != null || kern.some((f) => f.ist != null || f.garIst != null)));
 	let soll = $derived(sollBei(alle, glut.jetzt));
@@ -49,8 +49,8 @@
 	const kernFarbeStand = (f: { ist: number | null; ziel: number; spanne?: number }, sonst: string) => ({ '': sonst, fertig: ACCENTS.gruen, heiss: ACCENTS.rot })[kernStand(f)];
 	let boegen = $derived(kernBogen === 'nein' ? 0 : Math.min(BOGEN.length, kern.length));
 	// jeder Fühler hat seine Farbe, das Symbol in der Liste trägt dieselbe. Grün bleibt frei für „Ziel erreicht“
-	let kernFarben = $derived([kernFarbe, ...['lila', 'gelb', 'blau', 'orange'].filter((k) => k !== kernFarbe && k !== color)].map((k) => ACCENTS[k] ?? ACCENTS.lila));
-	const bogenFarbe = (i: number) => kernFarben[i];
+	let farben = $derived(kernFarben(kernFarbe, color));
+	const bogenFarbe = (i: number) => farben[kern[i].nr];
 	// Zahlen tragen die Farbe ihres Halbkreises; ohne eigenen Halbkreis bleibt die Schriftfarbe
 	let komma = $derived(glut.plan.komma === true);
 	// Nachkommastelle kleiner, sonst stößt die Zahl an die inneren Halbkreise

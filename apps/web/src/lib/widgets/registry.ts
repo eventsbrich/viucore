@@ -553,13 +553,15 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		component: Essensplan
 	},
 	glutverlauf: {
-		type: 'glutverlauf', group: 'Info', name: 'Glutwerk: Verlauf', description: 'Grill-Zeitplan als Diagramm: Soll- und Isttemperatur beider Kammern',
-		icon: 'M3 3v18h18M7 16V9h5v3h5V8', size: { w: 900, h: 440 }, defaults: { farbeA: 'orange', farbeB: 'tuerkis' },
+		type: 'glutverlauf', group: 'Info', name: 'Glutwerk: Verlauf', description: 'Grill-Zeitplan als Diagramm: Soll- und Isttemperatur beider Kammern und alle Kernfühler',
+		icon: 'M3 3v18h18M7 16V9h5v3h5V8', size: { w: 900, h: 440 }, defaults: { farbeA: 'orange', farbeB: 'tuerkis', kernFarbe: 'lila' },
 		fields: [
 			{ key: 'kammerAEntity', label: 'Temperatur Kammer 1', kind: 'entity', domains: SENSORS, optional: true },
 			{ key: 'kammerBEntity', label: 'Temperatur Kammer 2', kind: 'entity', domains: SENSORS, optional: true },
 			{ key: 'farbeA', label: 'Farbe Kammer 1', kind: 'select', options: GLUT_FARBEN },
-			{ key: 'farbeB', label: 'Farbe Kammer 2', kind: 'select', options: GLUT_FARBEN }
+			{ key: 'farbeB', label: 'Farbe Kammer 2', kind: 'select', options: GLUT_FARBEN },
+			{ key: 'fuehler', label: 'Kernfühler als Kurven', kind: 'select', options: opt(['', 'An'], ['nein', 'Aus']) },
+			{ key: 'kernFarbe', label: 'Farbe des ersten Kernfühlers', kind: 'select', options: GLUT_FARBEN, show: (p) => p.fuehler !== 'nein' }
 		],
 		component: GlutVerlauf
 	},

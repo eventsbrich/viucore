@@ -8,6 +8,7 @@ import { VIUCORE_HA_URL, VIUCORE_HA_TOKEN } from '$app/env/private';
 const ENV_MODE = !!(VIUCORE_HA_URL && VIUCORE_HA_TOKEN);
 
 import type { HaState } from '#lib/types.ts';
+import { verdichte } from '../verlauf';
 export type { HaState };
 
 interface Tokens {
@@ -405,6 +406,10 @@ class HaClient {
 		})) as Record<string, { s: string; lu: number }[]>;
 		return (r[entityId] ?? [])
 			.map((p) => ({ t: p.lu * 1000, v: p.s !== '' && Number.isFinite(Number(p.s)) ? Number(p.s) : null }));
+	}
+	/** Wie history, aber mit einem Punkt v = null, wo der Sensor länger nicht erreichbar war (Linie dort unterbrechen) */
+	async verlaufMitLuecken(entityId: string, hours: number, maxPoints = 240): Promise<{ t: number; v: number | null }[]> {
+		return verdichte(await this.rohverlauf(entityId, hours), (hours * 3600_000) / maxPoints);
 	}
 	/** Verlauf einer Entität (Zahlenwerte), auf maxPoints Punkte verdichtet */
 	async history(entityId: string, hours: number, maxPoints = 240): Promise<{ t: number; v: number }[]> {

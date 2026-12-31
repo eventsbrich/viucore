@@ -490,6 +490,8 @@ export const EN_ADMIN3: Record<string, string> = {
 	"30 Tage": "30 days",
 	"90 Tage": "90 days",
 	"1 Jahr": "1 year",
+	"Kernfühler als Kurven": "Core probes as curves",
+	"Grill-Zeitplan als Diagramm: Soll- und Isttemperatur beider Kammern und alle Kernfühler": "Grill schedule as a chart: target and actual temperature of both chambers and all core probes",
 	"Farbiger Rand": "Coloured border",
 	"Wie „Rahmen“": "Same as “Frame”",
 	"Stärke des Verlaufs": "Gradient strength",

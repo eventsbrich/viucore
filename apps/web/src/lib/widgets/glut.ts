@@ -1,7 +1,11 @@
 import { gebiet, t as tr } from '#lib/i18n.svelte.ts';
+import { ACCENTS } from './util';
 
 /** Temperatur ohne Einheit; mit Kommastelle immer eine, damit die Zahl nicht in der Breite springt */
 export const gradZahl = (v: number | null, komma = false): string => (v == null ? '–' : v.toLocaleString(gebiet(), { minimumFractionDigits: komma ? 1 : 0, maximumFractionDigits: komma ? 1 : 0 }));
+
+/** Farben der Kernfühler in fester Reihenfolge, ohne die Farbe der Kammer. Grün bleibt frei für „Ziel erreicht“ */
+export const kernFarben = (erste: string, kammer: string): string[] => [erste, ...['lila', 'gelb', 'blau', 'orange', 'tuerkis'].filter((k) => k !== erste && k !== kammer)].map((k) => ACCENTS[k] ?? ACCENTS.lila);
 
 /** Akkustand eines kabellosen Fühlers mit geschätzter Restlaufzeit: „83 % · ~2,5 Std“ */
 export function akkuText(f: { akkuIst?: number | null; akkuMin?: number | null }): string {

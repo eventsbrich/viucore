@@ -11,11 +11,12 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	const hours = Math.min(168, Math.max(1, Number(url.searchParams.get('hours') ?? 24)));
 	if (!/^[a-z_]+\.[a-z0-9_]+$/.test(entity)) error(400, 'entity fehlt');
 	if (!mayUse(locals, entity)) error(403, 'Für dieses Tablet nicht freigegeben');
-	const key = `${entity}|${hours}`;
+	const luecken = url.searchParams.get('luecken') === '1'; // Ausfälle als Punkt mit v = null
+	const key = `${entity}|${hours}|${luecken}`;
 	const hit = cache.get(key);
 	if (hit && Date.now() - hit.at < 60_000) return json(hit.data);
 	try {
-		const data = await ha.history(entity, hours);
+		const data = luecken ? await ha.verlaufMitLuecken(entity, hours) : await ha.history(entity, hours);
 		cache.set(key, { at: Date.now(), data });
 		return json(data);
 	} catch (e) {
