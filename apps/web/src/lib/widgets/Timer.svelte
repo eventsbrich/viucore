@@ -10,7 +10,14 @@
 	let st = $derived(live.get(entity));
 	let label = $derived(name || nameOf(st, tr('Timer')));
 	let c = $derived(akzent(color, ACCENTS.bernstein));
-	let mins = $derived(presets.split(',').map((x) => Number(x.trim())).filter((n) => n > 0).slice(0, 5));
+	let mins = $derived(presets.split(',').map(inMinuten).filter((n) => n > 0 && n <= 1440).slice(0, 6));
+
+	/** „30“ = Minuten, „2h“, „2 Std“ oder „1.5h“ = Stunden */
+	function inMinuten(x: string) {
+		const m = /^\s*(\d+(?:\.\d+)?)\s*(h|std\.?)?\s*$/i.exec(x);
+		return m ? Math.round(Number(m[1]) * (m[2] ? 60 : 1)) : 0;
+	}
+	const knopf = (m: number) => (m < 60 ? { zahl: String(m), einheit: 'min' } : { zahl: m % 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : String(m / 60), einheit: tr('Std') });
 
 	let now = $state(Date.now());
 	onMount(() => {
@@ -35,7 +42,7 @@
 		return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 	});
 	const call = (service: string, data: Record<string, unknown> = {}) => live.call('timer', service, { entity_id: entity }, data);
-	const start = (m: number) => call('start', { duration: `00:${String(m).padStart(2, '0')}:00` });
+	const start = (m: number) => call('start', { duration: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00` });
 	const CIRC = 2 * Math.PI * 54;
 </script>
 
@@ -48,7 +55,7 @@
 			<circle cx="62" cy="62" r="48" fill="none" stroke={c} stroke-width="9" stroke-linecap="round" stroke-dasharray={2 * Math.PI * 48} stroke-dashoffset={2 * Math.PI * 48 * (1 - frac)} style="transition:stroke-dashoffset 1s linear;filter:drop-shadow(0 0 5px {c})" opacity={frac ? 1 : 0} />
 		</svg>
 		<div class="face absolute inset-[22px] flex flex-col items-center justify-center rounded-full">
-			<span class="font-mono text-[24px] font-medium tabular-nums" class:blink={st?.state === 'paused'}>{st?.state === 'idle' || !st ? '0:00' : fmt}</span>
+			<span class="font-mono font-medium tabular-nums {fmt.length > 7 ? 'text-[15px]' : fmt.length > 5 ? 'text-[17px]' : 'text-[24px]'}" class:blink={st?.state === 'paused'}>{st?.state === 'idle' || !st ? '0:00' : fmt}</span>
 			<span class="wd-ink text-[11px] font-semibold tracking-[.12em] uppercase" style="color:{st?.state === 'active' ? c : 'rgba(var(--wd-rgb),.55)'}">{st?.state === 'active' ? tr('läuft') : st?.state === 'paused' ? tr('Pause') : tr('bereit')}</span>
 		</div>
 	</div>
@@ -62,7 +69,8 @@
 		{:else}
 			<div class="grid gap-2" style="grid-template-columns:repeat({Math.max(1, Math.min(mins.length, 3))},minmax(0,1fr))">
 				{#each mins as m (m)}
-					<button onclick={() => start(m)} class="wd-btn h-11 px-2 text-[14px] font-semibold"><span>{m}<span class="ml-0.5 text-[11px] font-normal opacity-60">min</span></span></button>
+					{@const k = knopf(m)}
+					<button onclick={() => start(m)} class="wd-btn h-11 px-1 text-[14px] font-semibold"><span class="whitespace-nowrap">{k.zahl}<span class="ml-0.5 text-[11px] font-normal opacity-60">{k.einheit}</span></span></button>
 				{/each}
 			</div>
 		{/if}

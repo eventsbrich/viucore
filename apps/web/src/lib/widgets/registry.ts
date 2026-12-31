@@ -318,7 +318,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
 		fields: [
 			{ key: 'entity', label: 'Timer', kind: 'entity', domains: ['timer'] },
 			{ key: 'name', label: 'Anzeigename', kind: 'text' },
-			{ key: 'presets', label: 'Schnellstart (Minuten)', kind: 'text', placeholder: '5, 10, 15, 30' },
+			{ key: 'presets', label: 'Schnellstart (Minuten, Stunden mit h)', kind: 'text', placeholder: '5, 15, 30, 1h, 2h, 4h' },
 			{ key: 'color', label: 'Farbe', kind: 'select', options: ACCENT_OPTIONS }
 		],
 		component: Timer
